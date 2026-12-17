@@ -19,7 +19,7 @@ export function context(path,iv){
 
 export async function loadPack(parts,progress){
   const file=new ArrayBuffer(parts.reduce((sum,p)=>sum+p.length,0))
-  const tab=__EDGE__?await identity():null
+  const tab=null
   let read=0,next=0
   async function load(){
     while(next<parts.length){
