@@ -7,7 +7,7 @@ const shortcuts = {
   KeyR:'reset', KeyV:'reset', KeyF:'face', KeyT:'face', KeyH:'hide', KeyM:'toggleMusic'
 }
 const actions = {
-  KeyE:'grip', Space:'jump', KeyQ:'dive', ControlLeft:'dive', ControlRight:'dive'
+  Space:'grip', KeyE:'jump', KeyQ:'dive', ControlLeft:'dive', ControlRight:'dive'
 }
 const directions = new Set([
   'KeyW','KeyA','KeyS','KeyD','KeyX','ShiftLeft','ShiftRight',

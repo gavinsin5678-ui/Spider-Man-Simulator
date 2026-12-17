@@ -17,8 +17,8 @@ function markup(options) {
           <span>${key('WASD / Arrows')} Move</span>
           <span>${key('Shift')} Sprint</span>
           <span>${key('X')} Walk</span>
-          <span>${key('E')} Hold to swing</span>
-          <span>${key('Space')} Jump</span>
+          <span>${key('Space')} Hold to swing</span>
+          <span>${key('E')} Jump</span>
           <span>${key('Q')} Dive</span>
           <span>${key('C')} Toggle first-person</span>
           <span>Click + mouse Look</span>
@@ -202,7 +202,7 @@ export function overlay(on, state, invoke, canPulse=false) {
       if (e.target.closest('.actions .entry')) return openPanel()
       const hit = e.target.closest('[data-do]'), action = hit?.dataset.do
       if (action) invoke(action,e)
-      // The focus leaves the Music button, so Space jumps again.
+      // The focus leaves the Music button, so E jumps again.
       if (hit === music && e.detail) music.blur()
     }
   })

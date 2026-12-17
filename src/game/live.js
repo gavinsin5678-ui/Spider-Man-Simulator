@@ -390,7 +390,7 @@ export function livePill({open, read = ask, page = document} = {}) {
 
   root.addEventListener('click',e=>{
     e.preventDefault()
-    // The focus leaves, so Space jumps again after the board.
+    // The focus leaves, so E jumps again after the board.
     root.blur()
     open?.()
   })
@@ -507,7 +507,7 @@ export function citySwitch({current = mapName, choose = chooseMap, courses = nul
       }
       if (focus) list.querySelector('[aria-checked="true"],button')?.focus()
     }
-    // The focus leaves, so Space jumps again.
+    // The focus leaves, so E jumps again.
     if (!on && root.contains(document.activeElement)) document.activeElement.blur()
   }
   toggle.addEventListener('click',e=>{

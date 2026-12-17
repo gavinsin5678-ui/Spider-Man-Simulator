@@ -22,7 +22,7 @@ export async function placeholder(){
   const spine2=bone('spine_02',spine1,[0,.15,0])
   const spine3=bone('spine_03',spine2,[0,.16,0])
   const neck=bone('neck',spine3,[0,.16,0])
-  bone('head',neck,[0,.13,0])
+  bone('head',neck,[0,.12,0])
   const sides=[]
   for(const [suffix,side] of [['_l',1],['_r',-1]]){
     const upperLeg=bone('upperleg'+suffix,hip,[side*.105,-.04,0])
@@ -31,18 +31,19 @@ export async function placeholder(){
     const foot=bone('foot'+suffix,twist,[0,-.10,0])
     bone('ball'+suffix,foot,[0,0,.13])
     const shoulder=bone('shoulder'+suffix,spine3,[side*.22,.02,0])
-    const upperArm=bone('upperarm'+suffix,shoulder,[side*.10,0,0])
-    const lowerArm=bone('lowerarm'+suffix,upperArm,[side*.24,0,0])
-    const hand=bone('hand'+suffix,lowerArm,[side*.22,0,0])
+    const upperArm=bone('upperarm'+suffix,shoulder,[side*.05,-.12,0])
+    const lowerArm=bone('lowerarm'+suffix,upperArm,[side*.03,-.24,0])
+    const hand=bone('hand'+suffix,lowerArm,[side*.01,-.18,0])
+    const wrist=bone(suffix==='_l'?'LeftHand':'RightHand',hand,[0,0,0])
     sides.push({suffix,side,upperLeg,lowerLeg,twist,foot,shoulder,lowerArm,hand})
     for(const [i,digit] of ['index','middle','ring','pinky','thumb'].entries()){
-      const start=digit==='thumb'?[side*.045,-.012,.025]:[side*(i-2)*.018,-.012,.045]
-      let parent=hand
+      const start=digit==='thumb'?[-side*.038,-.018,.025]:[side*(i-2)*.017,-.05,.045]
+      let parent=wrist
       for(let joint=1;joint<=3;joint++){
         parent=bone(`${digit}_0${joint}${suffix}`,parent,
-          joint===1?start:[side*.006,0,.027])
+          joint===1?start:digit==='thumb'?[side*.012,-.02,.015]:[side*.003,-.024,.004])
       }
-      bone(`${digit}_end${suffix}`,parent,[side*.004,0,.018])
+      bone(`${digit}_end${suffix}`,parent,[side*.002,-.018,.003])
     }
   }
 
@@ -81,9 +82,9 @@ export async function placeholder(){
   }
 
   ellipsoid([0,.91,0],[.20,.14,.12],'hip')
-  ellipsoid([0,1.25,0],[.22,.33,.13],'spine_03')
+  ellipsoid([0,1.25,0],[.21,.31,.13],'spine_03')
   ellipsoid([0,1.61,0],[.075,.10,.08],'neck')
-  ellipsoid([0,1.76,.005],[.125,.155,.115],'head')
+  ellipsoid([0,1.75,.005],[.112,.14,.105],'head')
   for(const {suffix,side} of sides){
     const x=side*.105
     segment([x,.87,0],[x,.48,0],.09,'upperleg'+suffix,.105)
@@ -91,20 +92,24 @@ export async function placeholder(){
     ellipsoid([x,.09,.055],[.067,.045,.145],'foot'+suffix)
     ellipsoid([x,.13,.02],[.068,.036,.07],'lowerleg_twist'+suffix)
     ellipsoid([x,.055,.17],[.04,.024,.062],'ball'+suffix)
-    ellipsoid([side*.245,1.38,0],[.105,.105,.12],'shoulder'+suffix)
-    segment([side*.28,1.38,0],[side*.52,1.38,0],.067,'upperarm'+suffix,.075)
-    segment([side*.52,1.38,0],[side*.73,1.38,0],.052,'lowerarm'+suffix,.057)
-    ellipsoid([side*.78,1.38,.015],[.063,.045,.032],'hand'+suffix)
+    ellipsoid([side*.235,1.36,0],[.09,.095,.105],'shoulder'+suffix)
+    segment([side*.22,1.36,0],[side*.27,1.24,0],.066,'upperarm'+suffix,.073)
+    segment([side*.27,1.24,0],[side*.30,1.00,0],.051,'lowerarm'+suffix,.057)
+    ellipsoid([side*.31,.82,.015],[.038,.064,.027],'hand'+suffix,new Quaternion(),12,10)
     for(const [i,digit] of ['index','middle','ring','pinky','thumb'].entries()){
-      const baseX=side*(.775+(digit==='thumb'?.045:(i-2)*.018))
-      const z=digit==='thumb'?.04:.07
+      const baseX=digit==='thumb'?side*.272:side*(.31+(i-2)*.017)
+      const z=digit==='thumb'?.04:.06
+      let previous=digit==='thumb'?[baseX,.802,z]:[baseX,.77,z]
       for(let joint=1;joint<=3;joint++){
         const name=`${digit}_0${joint}${suffix}`
-        ellipsoid([baseX+side*.007*joint,1.368,z+.027*joint],
-          [.012-joint*.002,.012,.018],name,new Quaternion(),6,4)
+        const center=digit==='thumb'
+          ?[previous[0]+side*.012,.802-.02*joint,z+.015*joint]
+          :[baseX+side*.003*joint,.77-.024*joint,z+.004*joint]
+        segment(previous,center,.009-joint*.001,name,.009-joint*.001)
+        previous=center
       }
-      ellipsoid([baseX+side*.03,1.368,z+.105],[.007,.009,.012],
-        `${digit}_end${suffix}`,new Quaternion(),6,4)
+      const tip=[previous[0]+(digit==='thumb'?side*.006:0),previous[1]-.018,previous[2]+.003]
+      segment(previous,tip,.006,`${digit}_end${suffix}`,.006)
     }
   }
 

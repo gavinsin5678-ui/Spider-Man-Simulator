@@ -24,6 +24,7 @@ import {leaderboard,ownBest} from './game/routes/board.js'
 import {savedBest} from './game/routes.js'
 import {closet} from './game/closet.js'
 import {webs,swatch} from './game/fiber/webs.js'
+import {spiderSuit} from './player/wardrobe.js'
 import {racePanel} from './game/routes/panel.js'
 import {island,remember,linkedMap,mapName} from './map.js'
 import {splitMode} from './island/perf/runs.js'
@@ -164,6 +165,7 @@ function realtime(ctx,game,wardrobe){
   const looking=()=>lookOf(wardrobe)
   const stats=playStats(looking)
   const {state,race}=game
+  let suitActive=false
   // One record per race attempt, beside the play counts and under their switch.
   const attempts=raceAttempts(stats,race,()=>({course:chosen.version,physics:chosen.physics,input:ui.device,
     assist:assist.on&&ui.device==='touch',tier:low?'low':'high',veteran:!!savedBest()}),looking)
@@ -202,6 +204,11 @@ function realtime(ctx,game,wardrobe){
     quality(){gfx.cycle();sync()},
     toggleSound(){sound.toggle();sync()},
     toggleMusic(){sound.toggleMusic();sync()},
+    toggleSuit(){
+      suitActive=!suitActive
+      game.actor.wear(suitActive?spiderSuit:wardrobe.worn)
+      refresh=true
+    },
     assist,
     haptics:pulse,
     toggleAssist(){assist.set(!assist.on);sync()},
@@ -263,9 +270,11 @@ function realtime(ctx,game,wardrobe){
   const character=outfitPanel({wardrobe:{
     get list(){return wardrobe.list},
     get worn(){return wardrobe.worn},
+    get suit(){return suitActive},
+    toggleSuit:actions.toggleSuit,
     choose(id){
       const answer=wardrobe.choose(id)
-      game.actor.wear(answer.set)
+      if(!answer.locked)game.actor.wear(suitActive?spiderSuit:answer.set)
       refresh=true
       return answer
     },
@@ -280,7 +289,7 @@ function realtime(ctx,game,wardrobe){
       if(wardrobe.person!==who)return wardrobe.person
       const next=game.swap(who.id,joined?.asset,joined?.look)
       // Their own outfit, unless the player has picked one.
-      next.wear(wardrobe.worn)
+      next.wear(suitActive?spiderSuit:wardrobe.worn)
       release(ctx,next.root)
       refresh=true
       return who

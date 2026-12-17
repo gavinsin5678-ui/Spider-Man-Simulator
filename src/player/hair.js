@@ -41,17 +41,17 @@ function pull(a,t) {
   return p
 }
 
-// Spherical atlas of an off-centre, swept high puff. Keep a broad, quiet
-// light normal through the fine curls, especially where curls double back.
+// A close-cropped, uneven curl pattern keeps the silhouette short while
+// preserving the broad painted highlights between individual locks.
 function puff(d) {
   const {x,y,z}=d
   const wave = sin(7*x+4*z-2*y)+.66*sin(10*y-6*x+5*z)+.49*cos(15*z+3*x+7*y)
   const notch = Math.exp(-18*(x+.3)**2)*max(0,y)
-  const e = 1+.058*wave+.045*(1-y*y)+.11*y
-  const n = V(.84*x-.08*y,1.21*y+.15*z-.15*x,z).normalize()
-  const p = V(16+19*y+124*e*x,
-    1788+89*y+10*z+14*x+7*wave-9*notch,
-    -97-19*y+100*z*e+11*x)
+  const e = 1+.058*wave+.045*(1-y*y)+.08*y
+  const n = V(.88*x-.08*y,1.16*y+.12*z-.12*x,z).normalize()
+  const p = V(9+10*y+83*e*x,
+    1747+42*y+6*z+8*x+4*wave-4*notch,
+    -76-14*y+67*z*e+6*x)
   return {p,n}
 }
 
@@ -112,13 +112,13 @@ export function hair(table) {
   // Each curl turns on a different plane. A broader lock and two escaped
   // lines share a gesture, then split apart before dipping into the mass.
   const turns=rng(8275)
-  for(let j=0;j<128;j++) {
+  for(let j=0;j<72;j++) {
     const a=TAU*(j*.618+random()*.055)
-    const h=mix(-.91,.997,(j+random())/128), r=Math.sqrt(1-h*h)
+    const h=mix(-.91,.997,(j+random())/72), r=Math.sqrt(1-h*h)
     const d=V(sin(a)*r,h,cos(a)*r)
     const right=V(cos(a),0,-sin(a)).applyAxisAngle(d,random()*TAU)
     const up=d.clone().cross(right)
-    const size=.085+.14*random(), phase=random()*TAU
+    const size=.07+.11*random(), phase=random()*TAU
     const turn=PI*(1.25+random()*1.05)
     const rise=4+random()*7, col=tint()
     const crown=smooth(.47,.84,h)
@@ -165,15 +165,15 @@ export function hair(table) {
 
   // Fine spirals lift clear of the denser coils near the light. Their pen
   // planes are tilted away from the surface so they read in silhouette.
-  for(let j=0;j<192;j++) {
+  for(let j=0;j<96;j++) {
     const a=TAU*(j*.618+random()*.014)
-    const h=mix(-.72,.997,(j+random())/192), r=Math.sqrt(1-h*h)
+    const h=mix(-.72,.997,(j+random())/96), r=Math.sqrt(1-h*h)
     const d=V(sin(a)*r,h,cos(a)*r)
     const {p,n}=puff(d)
     const right=V(cos(a),0,-sin(a)).applyAxisAngle(n,random()*TAU)
     const axis=right.clone().cross(n).normalize()
     const w=2.6+random()*3.4
-    const span=14+random()*11
+    const span=9+random()*8
     const turn=PI*(2.55+random()*.7)
     const lift=5+random()**2*6
     const ns=[]

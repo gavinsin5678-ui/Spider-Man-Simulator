@@ -282,7 +282,7 @@ async function desktop(){
 
   // Hopping on the roof starts nothing. Leaving it starts the clock: no key,
   // no countdown.
-  await page.keyboard.press('Space')
+  await page.keyboard.press('e')
   await rest(1.2)
   assert.equal((await peek()).race,'ready')
   await leave()
@@ -1149,7 +1149,7 @@ async function quiet(){
   const game=await visit({env:{PLAY:db}})
   const {page,run,card,calls,attempted,sentAttempts,hide}=game
   await page.waitForFunction(()=>study.draw({steps:0,blind:true}).race==='ready')
-  await page.keyboard.press('Space')
+  await page.keyboard.press('e')
   await game.leave()
   // The race's news reaches the attempt tracker as the game paints a frame,
   // as it would for a player, and only while the page is on show: let one

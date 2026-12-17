@@ -7,6 +7,22 @@
 .ink-controls .outfits h2 {font-size:34px}
 .ink-controls .outfits header button {height:44px;min-height:44px}
 .ink-controls .wardrobe {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 6px;margin-top:10px}
+.ink-controls .outfits .suit-toggle {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  width:100%;
+  min-height:42px;
+  margin-top:7px;
+  padding:6px 12px;
+  border:1.5px solid var(--ink);
+  border-radius:5px 3px 6px 4px;
+  color:var(--ink);
+  background:#f6e8d7;
+  font:700 14px/1 Barlow,sans-serif;
+}
+.ink-controls .outfits .suit-toggle[aria-pressed="true"] {background:#e8c8bd}
+.ink-controls .outfits .suit-toggle b {font-weight:800}
 .ink-controls .outfits .swatch {
   display:flex;
   flex-direction:column;

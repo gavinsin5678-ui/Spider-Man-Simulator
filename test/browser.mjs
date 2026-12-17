@@ -312,7 +312,7 @@ async function trial(page){
   assert(await page.locator('.ink-route .watch').isHidden(),'Clock shown before the start ring')
   assert.equal(await option(page,'race').count(),0,'R is the one way back to the summit')
   await page.keyboard.down('w')
-  await page.keyboard.down('e')
+  await page.keyboard.down('Space')
   try{
     await page.locator('.ink-route .watch').waitFor()
     await page.waitForFunction(()=>/^0 \/ \d+$/.test(document.querySelector('.ink-route .total').textContent))
@@ -320,7 +320,7 @@ async function trial(page){
     const flying=await eye(page)
     assert(flying[2]<290,'Expected a leap off the summit towards the river')
   }finally{
-    await page.keyboard.up('e')
+    await page.keyboard.up('Space')
     await page.keyboard.up('w')
   }
   assert.notEqual(await page.locator('.ink-route time').textContent(),'0:00.00')
@@ -599,6 +599,16 @@ async function desktop(page,responses){
   })
   assert(worn&&faces.includes(worn.path),'No face on the Character button')
   assert.deepEqual([worn.status,worn.type,worn.width>0],[200,'image/webp',true],'Face on the button not shown '+worn.path)
+  const suit=page.locator('.suit-toggle')
+  assert.equal(await suit.getAttribute('aria-pressed'),'false')
+  await suit.click()
+  assert.equal(await suit.getAttribute('aria-pressed'),'true')
+  assert.equal(await suit.locator('b').textContent(),'Spider-Man Suit')
+  assert.equal(await page.evaluate(()=>rook.outfit.id),'spider')
+  await suit.click()
+  assert.equal(await suit.getAttribute('aria-pressed'),'false')
+  assert.equal(await suit.locator('b').textContent(),'No Suit')
+  assert.equal(await page.evaluate(()=>rook.outfit.id),'dusk')
   await page.locator('dialog article.panel .back').click()
   await page.waitForFunction(()=>document.querySelector('dialog article.panel').hidden)
   assert(await page.evaluate(()=>document.activeElement?.classList.contains('entry')),'Back should return to the Character entry')
@@ -663,7 +673,7 @@ async function desktop(page,responses){
   assert(walking>2.3&&walking<2.8,'C + W should walk')
   assert(normal>2.5*walking&&normal<11,'W should move at normal speed')
   assert(sprint>1.6*normal,'Shift + W should sprint')
-  await press('Space')
+  await press('e')
   await diveAfterJump(page,home[1],()=>keyboard.down('q'),()=>keyboard.up('q'))
   // V is the same as R.
   await back('v')

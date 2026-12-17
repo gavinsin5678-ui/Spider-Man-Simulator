@@ -30,12 +30,14 @@ const recolour = hex => {
 export function depth(uniforms) {
   return new T.ShaderMaterial({
     name:'Rook silhouette', side:T.DoubleSide, uniforms, colorWrite:false,
-    vertexShader:vertex, fragmentShader:'void main(){ gl_FragColor=vec4(1.); }'
+    vertexShader:vertex,
+    fragmentShader:'uniform float costume; varying vec4 swatch; void main(){ if(costume>.5&&int(swatch.w+.5)==4) discard; gl_FragColor=vec4(1.); }'
   })
 }
 
 const common = /* glsl */`
 uniform float wind, time, paint, lit, night;
+uniform float costume;
 varying float pocket;
 uniform vec3 sun, flow, curlLag, recognition;
 uniform vec4 motion, look;
@@ -155,6 +157,7 @@ void main(){
   bool metal=kind==METAL;
   bool cloth=kind==PRINT||kind==JACKET||kind==DENIM;
   bool ink=kind==INK||kind==STROKE;
+  if(costume>.5&&hair)discard;
   float pigment=0., ao=1.;
   if(kind==PRINT && gl_FrontFacing){
     vec4 design=texture2D(art,tex);
@@ -383,6 +386,33 @@ void main(){
   if(kind==PRINT) c+=dye*pigment*(.29+.13*night)*signal;
   c=mix(base,c,paint);
   if(kind==FACE && rest.z>53.) c=portrait(c,mark,lamp,sky);
+
+  if(costume>.5){
+    if(cloth||kind==HOOD||kind==HAND||kind==LEATHER){
+      vec3 suit=kind==DENIM?vec3(.035,.12,.38):kind==HOOD?vec3(.59,.025,.055):
+        kind==JACKET&&abs(rest.x)>130.?vec3(.035,.12,.38):
+        kind==HAND||kind==LEATHER?vec3(.57,.02,.045):vec3(.59,.025,.055);
+      float angle=atan(rest.x,rest.z);
+      float radius=length(rest.xz);
+      float aa=max(fwidth(radius),.5);
+      float rays=lineAA(sin(angle*8.)*radius,1.8,aa);
+      float rings=lineAA(sin(radius*.055+rest.y*.004)*18.,1.4,aa);
+      float web=max(rays,rings);
+      c=mix(suit*(.48+.38*sky+.44*lamp)+bounce*.24,
+        suit*(.22+.25*sky+.24*lamp),web*.72);
+    }
+    if(kind==FACE){
+      vec3 mask=vec3(.58,.018,.042);
+      float angle=atan(rest.x,rest.z),radius=length(rest.xz);
+      float web=max(lineAA(sin(angle*8.)*radius,1.8,.7),
+        lineAA(sin(radius*.055+(rest.y-1600.)*.006)*18.,1.4,.7));
+      c=mix(mask*(.48+.4*sky+.45*lamp),mask*(.22+.2*sky),web*.72);
+      vec2 eye=vec2((abs(rest.x)-27.)*.1,(rest.y-1615.)*.18);
+      float eyeRadius=length(eye);
+      c=mix(c,vec3(.025,.018,.035),1.-smoothstep(1.02,1.22,eyeRadius));
+      c=mix(c,vec3(.88,.9,.91)*(.62+.3*sky+.27*lamp),1.-smoothstep(.82,1.,eyeRadius));
+    }
+  }
 
   if(kind==HAND){
     float a=clamp(.45*max(fwidth(mark.x),fwidth(mark.y)),.005,2.);

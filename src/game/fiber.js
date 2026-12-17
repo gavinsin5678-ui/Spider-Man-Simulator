@@ -1,6 +1,5 @@
 import { Vector3, MathUtils } from 'three'
 import { createNib } from './fiber/nib.js'
-import { createMarks } from './fiber/marks.js'
 import { plain } from './fiber/webs.js'
 
 const {PI, sin, cos, abs, min, max, exp} = Math
@@ -12,7 +11,7 @@ const sea=[.33,1.12,1.29], pearl=[1.22,1.18,1.05]
 
 // Each cuff has an independent spool, so one can be winding in while the
 // other is thrown. Work in the plane normal to the wrist-to-anchor chord.
-function spool(nib,marks,side,dye) {
+function spool(nib,side,dye) {
   const tip=V(), hand=V(), tangent=V(), aside=V(), up=V()
   const speed=V(), change=V(), pull=V(), point=V()
   const ink=[0,0,0], hair=[0,0,0]
@@ -57,11 +56,9 @@ function spool(nib,marks,side,dye) {
       tension=0
       aside.set(side*cos(yaw),0,-side*sin(yaw))
       for(const {p,v} of modes) { p.setScalar(0); v.setScalar(0) }
-      marks.flick(wrist,tip,speed,'cast')
     } else if(!target && active) {
       active=false
       free=0
-      marks.flick(wrist,tip,speed,'release')
     }
     if(!active && !reach) return
 
@@ -81,14 +78,12 @@ function spool(nib,marks,side,dye) {
     aside.normalize()
     up.crossVectors(tangent,aside).multiplyScalar(side)
 
-    const was=age
     if(active) {
       age+=dt
       if(abs(age-flight)<1e-6) age=flight
       tension+=(action.tension-tension)*(1-exp(-29*dt))
       const p=min(1,age/flight)
       reach=p*(.46+.54*p+.73*p*(1-p))
-      if(was<flight && age>=flight) marks.flick(tip,hand,speed,'catch')
     } else {
       const from=free
       free=min(1,free+dt/recoil)
@@ -172,13 +167,11 @@ function spool(nib,marks,side,dye) {
 
 export function createFiber(ctx) {
   const nib=createNib(ctx)
-  const marks=createMarks(nib)
   // The web's color, shared by both spools; changed only from the menu.
   const dye={tint:plain.tint}
-  const reels=[spool(nib,marks,1,dye),spool(nib,marks,-1,dye)]
+  const reels=[spool(nib,1,dye),spool(nib,-1,dye)]
   function reset() {
     for(const reel of reels) reel.reset()
-    marks.reset()
     nib.flush()
   }
   function step(t,dt,motor,player,camera) {
@@ -189,7 +182,6 @@ export function createFiber(ctx) {
       const anchor=action.hand===(i?-1:1)?action.anchor:null
       reels[i].step(t,dt,player.wrists[i],anchor,action,motor.yaw??0,ctx.u,player.pace?.peak??0)
     }
-    marks.step(t,dt,motor,player)
     nib.flush()
   }
   return {step,reset,dye(color){dye.tint=(color||plain).tint}}
