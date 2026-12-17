@@ -236,7 +236,7 @@ export default defineConfig(({command,mode})=>{
   const card=readFileSync(site.image)
   const version=hash(card).slice(0,10)
   return {
-    base:'./',
+    base:'/Spider-Man-Simulator/',
     envDir:false,
     publicDir:false,
     define:{

@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+dist/
 
 # Local inputs and every generated file: the character model (out/scans/),
 # scene pack, audio, builds, screenshots and replays.
