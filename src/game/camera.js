@@ -42,6 +42,8 @@ export function createLens(camera,motor,ctx={}){
   // without flipping the orbit or changing direction on the stick.
   const maxPitch=2.24
   const chest=new Vector3(),end=new Vector3(),boom=new Vector3()
+  const firstEye=new Vector3()
+  let firstPerson=false,firstEyeReady=false
   let zoom,yaw,pitch,yawRest,pitchRest,roll,flight,quick,lead,arm,tilt,wait,travel,slide
   // Seconds left of a turn to face the race's mark, or none.
   let facing=0
@@ -90,6 +92,7 @@ export function createLens(camera,motor,ctx={}){
     handRest=Infinity
     heldYaw=heldPitch=0
     spread=1
+    firstEyeReady=false
 
     lastYaw=yaw
     shield=0
@@ -141,6 +144,12 @@ export function createLens(camera,motor,ctx={}){
     // Asking for the mark gives the view back to the lead.
     handRest=whole
   }
+  lens.toggleView=()=>{
+    firstPerson=!firstPerson
+    firstEyeReady=false
+    return firstPerson
+  }
+  Object.defineProperty(lens,'firstPerson',{get:()=>firstPerson})
 
   // `mark` is where a race leads next, or nothing: a point to keep in view.
   // `onward` is what follows it: the mark `after`, if any, and the radius
@@ -870,6 +879,19 @@ export function createLens(camera,motor,ctx={}){
     lens.focus=max(.6,arm)
     lens.rise=angle-reframe
     lens.arm=arm
+    if(firstPerson){
+      const eye=ctx.actor?.eyes
+      if(eye){
+        if(!firstEyeReady || instant) firstEye.copy(eye)
+        else firstEye.lerp(eye,1-exp(-22*dt))
+        firstEyeReady=true
+        camera.position.copy(firstEye)
+      }else{
+        camera.position.copy(p)
+        camera.position.y+=1.62
+      }
+      camera.rotation.set(-pitch,yaw,0,'YXZ')
+    }
     camera.updateMatrixWorld()
   }
   reset()

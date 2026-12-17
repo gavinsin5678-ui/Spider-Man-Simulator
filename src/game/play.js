@@ -33,7 +33,7 @@ export function play(ctx,asset,first){
   const state={paused:false,paint:true,night:false,summit:false}
   let frame=0,t=0,twilight=0,origin=0
 
-  function animate(first=false){
+  function animate(first=false,updateActor=true){
     const p=motor.position
     const wind=.50+Math.sin(t*.97+.052*p.x)*.13+Math.cos(t*1.59+.037*p.z)*.09
     u.time.value=t
@@ -45,7 +45,7 @@ export function play(ctx,asset,first){
     u.dusk.value=phase
     u.night.value=phase+(1-phase)*key
     actor.root.rotation.y=motor.yaw
-    actor.update(t,first?0:beat,motor.runSpeed,first,motor.action)
+    if(updateActor)actor.update(t,first?0:beat,motor.runSpeed,first,motor.action)
     if(!first&&Math.abs(p.y)<3.1&&actor.feet.contact)
       ctx.footfall?.(actor.feet,Math.min(1.,.3+motor.runSpeed*.113),t)
     fiber.step(t,first?0:beat,motor,actor,camera)
@@ -77,10 +77,14 @@ export function play(ctx,asset,first){
     // Climbing the face of an awning can carry the body well away
     // from the wall. The view and the rig must share that displacement.
     actor.root.position.copy(motor.position).add(standoff(motor.position,motor.action,beat))
+    if(lens.firstPerson){
+      actor.root.rotation.y=motor.yaw
+      actor.update(t,beat,motor.runSpeed,false,motor.action)
+    }
     lens.update(beat,input,actor.root.position,routes.target,routes.onward)
     routes.step(t,beat,motor,input)
     twilight+=Math.min(beat,Math.max(-beat,+state.night-twilight))
-    animate()
+    animate(false,!lens.firstPerson)
   }
 
   function listen(){
@@ -120,6 +124,7 @@ export function play(ctx,asset,first){
     if(next===actor)return next
     next.root.position.copy(actor.root.position)
     next.root.rotation.copy(actor.root.rotation)
+    next.root.visible=!lens.firstPerson
     next.wear(actor.outfit)
     scene.remove(actor.root)
     scene.add(next.root)

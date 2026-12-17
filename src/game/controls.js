@@ -3,14 +3,14 @@ import { pointers } from './input/pointers.js'
 import { gamepad } from './input/gamepad.js'
 
 const shortcuts = {
-  KeyP:'togglePause', Escape:'togglePause', Slash:'togglePause',
+  KeyP:'togglePause', Escape:'togglePause', Slash:'togglePause', KeyC:'toggleView',
   KeyR:'reset', KeyV:'reset', KeyF:'face', KeyT:'face', KeyH:'hide', KeyM:'toggleMusic'
 }
 const actions = {
   KeyE:'grip', Space:'jump', KeyQ:'dive', ControlLeft:'dive', ControlRight:'dive'
 }
 const directions = new Set([
-  'KeyW','KeyA','KeyS','KeyD','KeyC','ShiftLeft','ShiftRight',
+  'KeyW','KeyA','KeyS','KeyD','KeyX','ShiftLeft','ShiftRight',
   'ArrowLeft','ArrowRight','ArrowUp','ArrowDown'
 ])
 
@@ -139,9 +139,13 @@ export function controls(canvas, config) {
   }
 
   function read() {
+    // Both keyboard layouts are aliases; movement remains camera-relative
+    // because the motor resolves these axes against the current view yaw.
+    const right = keys.has('KeyD') || keys.has('ArrowRight')
+    const left = keys.has('KeyA') || keys.has('ArrowLeft')
+    const forward = keys.has('KeyW') || keys.has('ArrowUp')
+    const back = keys.has('KeyS') || keys.has('ArrowDown')
     // A resting stick must not skew keyboard movement or cancel forward.
-    const right = keys.has('KeyD'), left = keys.has('KeyA')
-    const forward = keys.has('KeyW'), back = keys.has('KeyS')
     const steering = right || left || forward || back
     const x = steering ? right - left : pointer.x + pad.x
     const y = steering ? forward - back : pointer.y + pad.y
@@ -154,7 +158,7 @@ export function controls(canvas, config) {
     else if (plunge && !diving) gripWins = false
     return {
       x:x/length, y:y/length,
-      walk:keys.has('KeyC'),
+      walk:keys.has('KeyX'),
       run:keys.has('ShiftLeft') || keys.has('ShiftRight') || pointer.run || pad.run,
       jump:jump.tick(), jumpDown:jump.value && !jumped,
       grip:swing, gripDown:swing && !gripped, gripUp:!swing && gripped,
@@ -170,8 +174,8 @@ export function controls(canvas, config) {
   // once, independent of how many fixed steps fall in a single frame.
   function look(dt=1/60) {
     const delta = pointer.look(dt)
-    delta.dx += ((keys.has('ArrowLeft') - keys.has('ArrowRight')) * 2.35 + pad.dx) * dt
-    delta.dy += ((keys.has('ArrowDown') - keys.has('ArrowUp')) * 1.38 + pad.dy) * dt
+    delta.dx += pad.dx * dt
+    delta.dy += pad.dy * dt
     delta.zoom += pad.zoom*dt
     return delta
   }

@@ -14,11 +14,14 @@ function markup(options) {
     <div class="play">
       <div class="cue">
         <div class="keys">
-          <span>${key('WASD')} Move</span>
+          <span>${key('WASD / Arrows')} Move</span>
           <span>${key('Shift')} Sprint</span>
+          <span>${key('X')} Walk</span>
           <span>${key('E')} Hold to swing</span>
           <span>${key('Space')} Jump</span>
           <span>${key('Q')} Dive</span>
+          <span>${key('C')} Toggle first-person</span>
+          <span>Click + mouse Look</span>
           <span class="roomy">${key('F')} Face checkpoint</span>
           <span class="menu-key">${key('Esc')} Menu</span>
         </div>
