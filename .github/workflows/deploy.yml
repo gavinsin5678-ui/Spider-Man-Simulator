@@ -34,12 +34,14 @@ jobs:
           npm run sound
           npm run pack
           npm run build
+          mkdir -p _site
+          if [ -d "out/site" ]; then cp -r out/site/* _site/; elif [ -d "out/dist" ]; then cp -r out/dist/* _site/; else cp -r out/* _site/; fi
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "./dist"
+          path: "./_site"
 
   deploy:
     environment:
