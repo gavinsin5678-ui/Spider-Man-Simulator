@@ -77,6 +77,16 @@ export function figure(table, {face = sculpt, skin = 0xb95841, shade} = {}) {
   const count = uv.count
   const sourcePoints = Array.from({length:count},(_,i)=>vertex(i))
   const tips = fingers(table)
+  const handBones = new Set(Object.entries(table.index)
+    .filter(([name])=>name==='hand_l'||name==='hand_r'||name==='LeftHand'||name==='RightHand'||
+      /^(thumb|index|middle|ring|pinky)_/.test(name))
+    .map(([,bone])=>bone))
+  const handWeight = i => {
+    let weight=0
+    for(let k=0;k<4;k++)if(handBones.has(skinIndex.getComponent(i,k)))
+      weight+=skinWeight.getComponent(i,k)
+    return weight
+  }
   const centres = V()
   const written = new Int32Array(count*3).fill(-1)
   function add(i,kind) {
@@ -117,7 +127,7 @@ export function figure(table, {face = sculpt, skin = 0xb95841, shade} = {}) {
     const {x,y,z} = centres
     let kind
     if((y>1490 && abs(x)<100) || (y>1452 && abs(x)<62 && abs(z)<65)) kind=FACE
-    else if(abs(x)>451 && abs(x)-y+z*.5>-515) kind=HAND
+    else if((handWeight(a)+handWeight(b)+handWeight(c))/3>.8) kind=HAND
     else if(y>270 && y<952 && abs(x)<220 && z<148) kind=DENIM
     else continue
     tri(add(a,kind),add(b,kind),add(c,kind))

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {PerspectiveCamera,Vector3,ShaderMaterial,CustomBlending,OneFactor,DstAlphaFactor,
+import {PerspectiveCamera,ShaderMaterial,CustomBlending,OneFactor,DstAlphaFactor,
   SrcAlphaFactor,OneMinusSrcAlphaFactor} from 'three'
 import {look,levels} from '../src/render/look.js'
 
@@ -66,7 +66,7 @@ test('one gain can be changed alone and the base rendering turns the print off',
   frame(1/60)
   for(const name of ['tone','grade'])assert.equal(ctx.u[name].value.x,0)
   assert.equal(ctx.u.mist.value.x,0)
-  assert.equal(ctx.u.extra.value.x,0)
+  assert.equal('extra' in ctx.u,false,'screen-space effects are not exposed')
 })
 
 test('the layered air carries its gain and the hour of the day',()=>{
@@ -97,128 +97,11 @@ test('a shaft of light adds its colour and marks only the scenery behind it',()=
   assert.equal(sign.depthWrite,false)
 })
 
-test('a flourish lands on the screen, ages and ends',()=>{
-  const {ctx,frame}=stage()
-  frame(1)
-  ctx.flourish('burst',new Vector3(0,2,0),1)
-  frame(1)
-  const burst=ctx.u.burst.value
-  assert.ok(Math.abs(burst.x-.5)<1e-6&&Math.abs(burst.y-.5)<1e-6,'projected to the middle of the view')
-  assert.equal(burst.z,0)
-  assert.equal(burst.w,1)
-  frame(1.15)
-  assert.ok(burst.z>.4&&burst.z<.6)
-  frame(1.4)
-  assert.equal(burst.w,0)
-  ctx.flourish('unknown',null,1)
-  ctx.flourish('lines',null,0)
-  frame(1.5)
-  assert.equal(ctx.u.dash.value.w,0)
-})
-
-test('a hard landing draws its frame, then holds it',()=>{
-  const {ctx,style,frame}=stage()
-  frame(2)
-  ctx.flourish('impact',new Vector3(0,0,0),1.2)
-  frame(2+1/60)
-  assert.equal(style.held(),false,'the impact frame itself is drawn')
-  const age=ctx.u.panel.value.z
-  const held=[]
-  for(let i=2;i<7;i++){
-    frame(2+i/60)
-    held.push(style.held())
-  }
-  assert.deepEqual(held,[true,true,true,false,false])
-  assert.ok(ctx.u.panel.value.z-age<.12,'the drawing waited with the picture')
-  ctx.flourish('impact',null,.4)
-  frame(3)
-  frame(3+1/60)
-  assert.equal(style.held(),false,'a soft landing does not hold')
-})
-
-test('the hold lasts a fixed time, so a slow screen holds fewer frames',()=>{
-  const {ctx,style,frame}=stage()
-  frame(2,1/30)
-  ctx.flourish('impact',new Vector3(0,0,0),1.2)
-  const held=[]
-  for(let i=1;i<5;i++){
-    frame(2+i/30,1/30)
-    held.push(style.held())
-  }
-  assert.deepEqual(held,[false,true,false,false])
-})
-
-test('a reset drops the hold and every accent in flight',()=>{
-  const {ctx,style,frame}=stage()
-  frame(4)
-  ctx.flourish('impact',null,1.2)
-  ctx.flourish('burst',null,1)
-  frame(4+1/60)
-  style.cut()
-  frame(4+2/60)
-  assert.equal(style.held(),false)
-  assert.equal(ctx.u.panel.value.w,0)
-  assert.equal(ctx.u.burst.value.w,0)
-})
-
-test('racing pace draws fainter speed strokes than a dive and a slower swing none',()=>{
-  const pace=(action,seconds=1)=>{
-    const {ctx,frame}=stage()
-    ctx.actor={root:{position:new Vector3(0,80,0)}}
-    ctx.action={impact:0,...action}
-    for(let i=0;i<=seconds*60;i++)frame(1+i/60)
-    return ctx.u.dash.value.w
-  }
-  const dive=pace({mode:'air',dive:true,velocity:new Vector3(0,-70,20)})
-  const fast=pace({mode:'swing',velocity:new Vector3(0,-5,72)})
-  const slow=pace({mode:'swing',velocity:new Vector3(0,-5,44)})
-  assert.ok(dive>.9)
-  assert.ok(fast>.3&&fast<.6,'fainter: '+fast)
-  assert.equal(slow,0)
-  assert.equal(pace({mode:'ground',velocity:new Vector3(0,0,80)}),0)
-})
-
-test('a run at its peak draws the speed strokes at any pace, above pace alone and below a dive',()=>{
-  const pace=(peak,action)=>{
-    const {ctx,frame}=stage()
-    ctx.actor={root:{position:new Vector3(0,80,0)},pace:{peak}}
-    ctx.action={impact:0,...action}
-    for(let i=0;i<=60;i++)frame(1+i/60)
-    return ctx.u.dash.value.w
-  }
-  const swing={mode:'swing',velocity:new Vector3(0,-5,40)}
-  const top=pace(1,swing)
-  assert.ok(top>.7&&top<.9,'clear of pace alone, under a dive: '+top)
-  assert.equal(pace(0,swing),0)
-  assert.ok(pace(.5,swing)<top)
-  assert.ok(pace(1,{mode:'swing',velocity:new Vector3(0,-5,72)})>=top,'the stronger of the two is drawn')
-  assert.ok(pace(1,{mode:'air',dive:true,velocity:new Vector3(0,-70,20)})>.9)
-  assert.equal(pace(1,{mode:'ground',velocity:new Vector3(0,0,40)}),0)
-  assert.equal(pace(1,{mode:'swing',velocity:new Vector3(0,0,8)}),0)
-})
-
-test('the player sets off the accents unless the game takes them over',()=>{
-  const {ctx,style,frame}=stage()
-  const velocity=new Vector3(0,-50,0)
-  ctx.actor={root:{position:new Vector3(0,2,0)}}
-  ctx.action={mode:'air',velocity,dive:true,impact:0}
-  frame(1)
-  frame(1+1/60)
-  assert.ok(ctx.u.dash.value.w>0,'a dive draws its lines')
-  ctx.action.mode='swing'
-  ctx.action.anchor=new Vector3(0,20,0)
-  frame(1+2/60)
-  assert.ok(ctx.u.burst.value.w>0,'a catch at speed bursts')
-  style.cut()
-  style.auto(false)
-  ctx.action.mode='air'
-  for(let i=3;i<30;i++)frame(1+i/60)
-  ctx.action.mode='land'
-  ctx.action.impact=40
-  frame(1.5)
-  frame(1.5+1/60)
-  assert.equal(ctx.u.panel.value.w,0)
-  assert.equal(ctx.u.dash.value.w,0)
+test('the render style has no comic overlay or impact-hold hooks',()=>{
+  const {ctx,style}=stage()
+  for(const name of ['extra','burst','dash','panel'])assert.equal(name in ctx.u,false)
+  for(const name of ['flourish','held','cut'])assert.equal(name in style,false)
+  assert.equal('flourish' in ctx,false)
 })
 
 test('the print is shed as the picture shrinks and returns as it grows back',()=>{

@@ -22,11 +22,11 @@ export const outfits = [
   {id:'ember', name:'Ember', jacket:0xa4502a, lining:0xffb238, trousers:0x2b2433, shoes:0xffb238, unlock:'finish'},
   {id:'gold', name:'Gold', jacket:0xc7861a, lining:0x3a1838, trousers:0x1f2038, shoes:0xe9a52a, unlock:'gold'},
 ]
-export const citySuit = {
-  id:'city', name:'City Runner Suit', jacket:0x176c69, lining:0xd08a39,
-  trousers:0x26374d, shoes:0xd08a39
-}
 export const dusk = outfits[0]
+export const acrobatSuit = {
+  id:'acrobat', name:'Acrobat Suit', jacket:0xc41d39, lining:0x174bb6,
+  trousers:dusk.trousers, shoes:0x174bb6
+}
 export const outfit = id => outfits.find(o=>o.id === id)
 export const css = hex => '#'+hex.toString(16).padStart(6,'0')
 

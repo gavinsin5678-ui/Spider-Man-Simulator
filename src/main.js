@@ -24,7 +24,7 @@ import {leaderboard,ownBest} from './game/routes/board.js'
 import {savedBest} from './game/routes.js'
 import {closet} from './game/closet.js'
 import {webs,swatch} from './game/fiber/webs.js'
-import {spiderSuit} from './player/wardrobe.js'
+import {acrobatSuit} from './player/wardrobe.js'
 import {racePanel} from './game/routes/panel.js'
 import {island,remember,linkedMap,mapName} from './map.js'
 import {splitMode} from './island/perf/runs.js'
@@ -206,7 +206,7 @@ function realtime(ctx,game,wardrobe){
     toggleMusic(){sound.toggleMusic();sync()},
     toggleSuit(){
       suitActive=!suitActive
-      game.actor.wear(suitActive?spiderSuit:wardrobe.worn)
+      game.actor.wear(suitActive?acrobatSuit:wardrobe.worn)
       refresh=true
     },
     assist,
@@ -274,7 +274,7 @@ function realtime(ctx,game,wardrobe){
     toggleSuit:actions.toggleSuit,
     choose(id){
       const answer=wardrobe.choose(id)
-      if(!answer.locked)game.actor.wear(suitActive?spiderSuit:answer.set)
+      if(!answer.locked)game.actor.wear(suitActive?acrobatSuit:answer.set)
       refresh=true
       return answer
     },
@@ -289,7 +289,7 @@ function realtime(ctx,game,wardrobe){
       if(wardrobe.person!==who)return wardrobe.person
       const next=game.swap(who.id,joined?.asset,joined?.look)
       // Their own outfit, unless the player has picked one.
-      next.wear(suitActive?spiderSuit:wardrobe.worn)
+      next.wear(suitActive?acrobatSuit:wardrobe.worn)
       release(ctx,next.root)
       refresh=true
       return who

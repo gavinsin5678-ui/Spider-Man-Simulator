@@ -5,7 +5,6 @@ import {makeShadows} from './shadows.js'
 import {firmament} from './sky.js'
 import {film} from './finish.js'
 import {radiance} from './radiance.js'
-import {air} from './air.js'
 import {look} from './look.js'
 import {createQuality} from '../quality.js'
 import {perf} from '../perf.js'
@@ -49,13 +48,12 @@ export function makeStage(renderer,{sky,art={},low=false,portions=false,pads=fal
     disc:(x,y,z,r,h,who)=>ctx.solid(x,y,z,r*2,h,r*2,{r,tag:'prop',grip:false,roof:false,camera:who!=='player',player:who!=='camera'})
   }
   const style=look(ctx)
-  let fresh=true
+
   const shadow=makeShadows(ctx)
   radiance(ctx)
   paintStudio(ctx)
   const bakeContacts=contacts(ctx)
   firmament(ctx,sky)
-  air(ctx)
   const print=film(ctx)
   // Whole features follow the live quality level. Builders read ctx.quality
   // for draw distances (detail, crowd) and may subscribe with quality.on.
@@ -68,11 +66,6 @@ export function makeStage(renderer,{sky,art={},low=false,portions=false,pads=fal
   }
   quality.on(tune)
   tune()
-  const cutInk=ctx.cut
-  ctx.cut=()=>{
-    cutInk()
-    style.cut()
-  }
   let feet,box=0,full=0,share=1
   ctx.finish=()=>{
     feet=bakeContacts()
@@ -86,7 +79,6 @@ export function makeStage(renderer,{sky,art={},low=false,portions=false,pads=fal
     camera.aspect=w/h
     camera.updateProjectionMatrix()
     print.resize(w,h)
-    fresh=true
     // The largest picture this window has had is its full size. A new
     // window size arrives at the scale the last one was drawn at.
     const area=canvas.clientWidth*canvas.clientHeight
@@ -159,9 +151,6 @@ export function makeStage(renderer,{sky,art={},low=false,portions=false,pads=fal
     let mark=perf.now()
     for(const fn of ticks)fn(t,dt,camera,p)
     frame.world=-mark+(mark=perf.now())
-    // Hold the drawing of a hard landing. The canvas keeps its last picture.
-    if(!fresh&&dt>0&&style.held())return
-    fresh=false
     feet?.(actor)
     lightPass(shadow.update,actor)
     frame.shadow=-mark+(mark=perf.now())

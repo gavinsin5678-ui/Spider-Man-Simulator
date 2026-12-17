@@ -31,9 +31,9 @@ export async function placeholder(){
     const foot=bone('foot'+suffix,twist,[0,-.10,0])
     bone('ball'+suffix,foot,[0,0,.13])
     const shoulder=bone('shoulder'+suffix,spine3,[side*.22,.02,0])
-    const upperArm=bone('upperarm'+suffix,shoulder,[side*.05,-.12,0])
-    const lowerArm=bone('lowerarm'+suffix,upperArm,[side*.03,-.24,0])
-    const hand=bone('hand'+suffix,lowerArm,[side*.01,-.18,0])
+    const upperArm=bone('upperarm'+suffix,shoulder,[side*.07,-.12,0])
+    const lowerArm=bone('lowerarm'+suffix,upperArm,[side*.10,-.22,0])
+    const hand=bone('hand'+suffix,lowerArm,[side*.08,-.14,0])
     const wrist=bone(suffix==='_l'?'LeftHand':'RightHand',hand,[0,0,0])
     sides.push({suffix,side,upperLeg,lowerLeg,twist,foot,shoulder,lowerArm,hand})
     for(const [i,digit] of ['index','middle','ring','pinky','thumb'].entries()){
@@ -49,8 +49,9 @@ export async function placeholder(){
 
   const position=[],normal=[],uv=[],joints=[],weights=[],indices=[]
   function ellipsoid(center,radii,boneName,rotation=new Quaternion(),segments=10,rings=8){
-    const boneIndex=bones.findIndex(entry=>entry.name===boneName)
-    if(boneIndex<0)throw new Error(`Unknown placeholder joint: ${boneName}`)
+    const boneIndices=(Array.isArray(boneName)?boneName:[boneName]).map(name=>
+      bones.findIndex(entry=>entry.name===name))
+    if(boneIndices.some(index=>index<0))throw new Error(`Unknown placeholder joint: ${boneName}`)
     const offset=position.length/3,origin=new Vector3(...center)
     for(let row=0;row<=rings;row++){
       const theta=Math.PI*row/rings
@@ -64,8 +65,15 @@ export async function placeholder(){
         position.push(point.x,point.y,point.z)
         normal.push(n.x,n.y,n.z)
         uv.push(col/segments,1-row/rings)
-        joints.push(boneIndex,0,0,0)
-        weights.push(1,0,0,0)
+        if(boneIndices.length===2){
+          const blend=1-Math.max(0,Math.min(1,(unit.y+.5)/1))
+          const proximal=blend*blend*(3-2*blend)
+          joints.push(boneIndices[0],boneIndices[1],0,0)
+          weights.push(proximal,1-proximal,0,0)
+        }else{
+          joints.push(boneIndices[0],0,0,0)
+          weights.push(1,0,0,0)
+        }
       }
     }
     for(let row=0;row<rings;row++)for(let col=0;col<segments;col++){
@@ -74,11 +82,11 @@ export async function placeholder(){
       if(row<rings-1)indices.push(b,d,c)
     }
   }
-  function segment(a,b,radius,boneName,depth=radius){
+  function segment(a,b,radius,fromBone,toBone=fromBone,depth=radius){
     const start=new Vector3(...a),end=new Vector3(...b),axis=end.clone().sub(start)
     const rotation=new Quaternion().setFromUnitVectors(new Vector3(0,1,0),axis.clone().normalize())
     ellipsoid(start.add(end).multiplyScalar(.5).toArray(),
-      [radius,axis.length()*.58,depth],boneName,rotation,10,8)
+      [radius,axis.length()*.58,depth],[fromBone,toBone],rotation,10,8)
   }
 
   ellipsoid([0,.91,0],[.20,.14,.12],'hip')
@@ -87,29 +95,31 @@ export async function placeholder(){
   ellipsoid([0,1.75,.005],[.112,.14,.105],'head')
   for(const {suffix,side} of sides){
     const x=side*.105
-    segment([x,.87,0],[x,.48,0],.09,'upperleg'+suffix,.105)
-    segment([x,.48,0],[x,.10,0],.069,'lowerleg'+suffix,.08)
+    segment([x,.87,0],[x,.48,0],.09,'upperleg'+suffix,'lowerleg'+suffix,.105)
+    segment([x,.48,0],[x,.10,0],.069,'lowerleg'+suffix,'lowerleg_twist'+suffix,.08)
     ellipsoid([x,.09,.055],[.067,.045,.145],'foot'+suffix)
     ellipsoid([x,.13,.02],[.068,.036,.07],'lowerleg_twist'+suffix)
     ellipsoid([x,.055,.17],[.04,.024,.062],'ball'+suffix)
     ellipsoid([side*.235,1.36,0],[.09,.095,.105],'shoulder'+suffix)
-    segment([side*.22,1.36,0],[side*.27,1.24,0],.066,'upperarm'+suffix,.073)
-    segment([side*.27,1.24,0],[side*.30,1.00,0],.051,'lowerarm'+suffix,.057)
-    ellipsoid([side*.31,.82,.015],[.038,.064,.027],'hand'+suffix,new Quaternion(),12,10)
+    segment([side*.22,1.36,0],[side*.29,1.24,0],.066,'shoulder'+suffix,'upperarm'+suffix,.073)
+    segment([side*.29,1.24,0],[side*.39,1.02,0],.051,'upperarm'+suffix,'lowerarm'+suffix,.057)
+    segment([side*.39,1.02,0],[side*.47,.88,0],.043,'lowerarm'+suffix,'hand'+suffix,.046)
+    ellipsoid([side*.47,.835,.015],[.043,.052,.029],'hand'+suffix,new Quaternion(),12,10)
     for(const [i,digit] of ['index','middle','ring','pinky','thumb'].entries()){
-      const baseX=digit==='thumb'?side*.272:side*(.31+(i-2)*.017)
+      const baseX=digit==='thumb'?side*.432:side*(.47+(i-2)*.017)
       const z=digit==='thumb'?.04:.06
-      let previous=digit==='thumb'?[baseX,.802,z]:[baseX,.77,z]
+      let previous=digit==='thumb'?[baseX,.817,z]:[baseX,.79,z]
       for(let joint=1;joint<=3;joint++){
         const name=`${digit}_0${joint}${suffix}`
         const center=digit==='thumb'
-          ?[previous[0]+side*.012,.802-.02*joint,z+.015*joint]
-          :[baseX+side*.003*joint,.77-.024*joint,z+.004*joint]
-        segment(previous,center,.009-joint*.001,name,.009-joint*.001)
+          ?[previous[0]+side*.012,.817-.02*joint,z+.015*joint]
+          :[baseX+side*.003*joint,.79-.024*joint,z+.004*joint]
+        const next=joint===3?`${digit}_end${suffix}`:`${digit}_0${joint+1}${suffix}`
+        segment(previous,center,.009-joint*.001,name,next,.009-joint*.001)
         previous=center
       }
       const tip=[previous[0]+(digit==='thumb'?side*.006:0),previous[1]-.018,previous[2]+.003]
-      segment(previous,tip,.006,`${digit}_end${suffix}`,.006)
+      segment(previous,tip,.006,`${digit}_03${suffix}`,`${digit}_end${suffix}`,.006)
     }
   }
 
@@ -131,7 +141,7 @@ export async function placeholder(){
   primitive.setAttribute('WEIGHTS_0',accessor('weights',new Float32Array(weights),'VEC4'))
   primitive.setIndices(accessor('indices',new Uint32Array(indices),'SCALAR'))
   mesh.addPrimitive(primitive)
-  const model=doc.createNode('Carla').setMesh(mesh)
+  const model=doc.createNode('Nathan').setMesh(mesh)
   const skin=doc.createSkin('placeholder-skeleton').setSkeleton(root.node)
   for(const {node} of bones)skin.addJoint(node)
   model.setSkin(skin)

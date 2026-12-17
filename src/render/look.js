@@ -1,7 +1,7 @@
-import {Vector2,Vector3,Vector4,MathUtils,CustomBlending,AddEquation,OneFactor,DstAlphaFactor,
+import {Vector2,Vector4,MathUtils,CustomBlending,AddEquation,OneFactor,DstAlphaFactor,
   SrcAlphaFactor,OneMinusSrcAlphaFactor} from 'three'
 
-const {smoothstep,clamp}=MathUtils
+const {clamp}=MathUtils
 
 // Every printed effect has one gain. A level is a preset of all of them,
 // so a slow machine can shed the print before it sheds resolution.
@@ -10,37 +10,26 @@ const {smoothstep,clamp}=MathUtils
 //   ghost   doubled plates on fast motion             group  tone families, warm light, violet shade
 //   rim     hot edge of a cast shadow, lit corners    glass  sky mirrored in dark panes
 //   rooms   varied lamp colours behind windows        layers stepped haze between skylines
-//   glow    screened halo of lamps and signs          flourish  bursts, speed lines, impact panels
+//   glow    screened halo of lamps and signs
 // The tone groups and the layered air are off at every level: they lift
 // the shade into a pale violet and veil the far city, and the evening
 // loses its dark canyons and its contrast. look.set() can still raise them.
 export const levels=[
-  {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0},
-  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1},
-  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1}
+  {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0},
+  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7},
+  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1}
 ]
 // Distance between dots as a fraction of the picture height.
 const pitch=1/96
-const kinds={burst:0,lines:1,impact:2}
-// How strongly a run at its peak draws the speed lines.
-const PEAK=.8
-
 export function look(ctx){
   const {u,camera}=ctx
   const gain={...levels[2]}
   const tone=u.tone={value:new Vector4()}
   const grade=u.grade={value:new Vector4()}
   const press=u.press={value:new Vector4()}
-  const extra=u.extra={value:new Vector4()}
   // The gain of the layered air, and the hour without the shade of a canyon.
   const mist=u.mist={value:new Vector2()}
-  // Screen position, age from 0 to 1 and strength of each flourish.
-  const burst=u.burst={value:new Vector4(.5,.5,1,0)}
-  const dash=u.dash={value:new Vector4(.5,.5,0,0)}
-  const panel=u.panel={value:new Vector4(.5,.5,1,0)}
-  const marks=[burst,dash,panel].map((uniform,i)=>({uniform,at:new Vector3(),start:-10,life:[.3,.2,.34][i],power:0}))
-  const point=new Vector3()
-  let level=2,hold=0,armed=false,holding=false,was='ground',fall=0,sweep=0,auto=true
+  let level=2
 
   let chosen=2,ceiling=2
   function quality(n){
@@ -59,93 +48,13 @@ export function look(ctx){
     ceiling=next
     quality(chosen)
   }
-  function place(mark){
-    point.copy(mark.at).project(camera)
-    const behind=point.z>1
-    mark.uniform.value.x=behind?.5:point.x*.5+.5
-    mark.uniform.value.y=behind?.5:point.y*.5+.5
-  }
-  // ctx.flourish(kind,position,strength) draws one accent over the picture.
-  //   'burst'   a jagged star at a point, 0.3 s: a catch, a pickup, a gate
-  //   'lines'   short speed strokes thrown out from a point, clear of the
-  //             middle of the view, 0.2 s after the last call: call it
-  //             every frame while the rush lasts
-  //   'impact'  wedges and a ground ring from a point, 0.34 s. Above 0.6
-  //             the picture also holds for a twentieth of a second
-  // position is a Vector3 in the world and is followed as the view moves,
-  // or nothing for the middle of the view. strength runs from 0 to 1.5.
-  // A new call of the same kind replaces the one in flight. Nothing is
-  // allocated and nothing is drawn while no accent is live.
-  function flourish(kind,position,strength=1){
-    const mark=marks[kinds[kind]]
-    if(!mark||!(strength>0)||gain.flourish<=0)return
-    if(position)mark.at.copy(position)
-    else camera.getWorldDirection(mark.at).multiplyScalar(30).add(camera.position)
-    mark.start=u.time.value
-    mark.power=Math.min(1.5,strength)
-    if(kind==='impact'&&strength>.6){
-      hold=strength>1?.05:.034
-      armed=true
-    }
-  }
-  // The player's own moments need no call. A swing caught at speed
-  // bursts at its anchor, a steep dive draws lines toward where it is
-  // heading and a hard landing strikes at the feet. look.auto(false)
-  // leaves all three to the caller.
-  function watch(dt){
-    const a=ctx.action
-    if(!auto||!a||!ctx.actor)return
-    const p=ctx.actor.root.position
-    const speed=a.velocity.length()
-    if(a.mode==='swing'&&was!=='swing'&&fall>26)
-      flourish('burst',a.anchor||p,smoothstep(fall,26,58)*.75+.35)
-    if(a.mode==='land'&&was!=='land'&&a.impact>19)
-      flourish('impact',p,smoothstep(a.impact,19,44)*.9+.3)
-    const aloft=a.mode==='air'||a.mode==='jump'
-    const diving=a.dive&&aloft&&a.velocity.y<-24
-    const flying=aloft||a.mode==='swing'
-    // A dive draws them in full. Any flight or swing at racing pace
-    // draws them fainter, and slower than that draws none. A run at its
-    // peak draws them at any pace, stronger than pace alone does.
-    const pace=diving?smoothstep(speed,34,70):flying?.55*smoothstep(speed,50,76):0
-    const rush=Math.max(pace,flying&&speed>12?PEAK*(ctx.actor.pace?.peak??0):0)
-    sweep+=(rush-sweep)*(1-Math.exp(-dt*(rush>sweep?5:9)))
-    if(sweep>.02){
-      const mark=marks[1]
-      mark.at.copy(a.velocity).normalize().multiplyScalar(60).add(camera.position)
-      mark.start=u.time.value
-      mark.power=sweep
-    }
-    was=a.mode
-    fall=a.mode==='swing'?0:Math.max(0,-a.velocity.y)*.6+speed*.4
-  }
-  ctx.tick((t,dt)=>{
+  ctx.tick(()=>{
     const paint=u.paint.value
-    // Draw the frame of the impact first, then hold it. The flourishes
-    // wait with the picture. The hold is measured in time, so a slow
-    // screen holds fewer frames.
-    holding=dt>0&&hold>dt*.6&&!armed
-    if(holding){
-      hold-=dt
-      for(const mark of marks)mark.start+=dt
-      return
-    }
-    if(!armed)hold=0
-    armed=false
-    if(dt>0)watch(dt)
     const fov=2*Math.tan(camera.fov*Math.PI/360)
     tone.value.set(gain.screen*paint,gain.hatch*paint,fov*pitch,gain.rooms*paint)
     grade.value.set(gain.group*paint,gain.rim*paint,gain.glass*paint,gain.layers*paint)
     press.value.set(gain.ink,gain.plates,gain.ghost,gain.glow)
-    extra.value.set(gain.flourish*paint,0,0,0)
     mist.value.set(gain.layers*paint,u.dusk?.value??0)
-    for(const mark of marks){
-      const age=(t-mark.start)/mark.life
-      const live=age>=0&&age<1
-      mark.uniform.value.z=live?age:1
-      mark.uniform.value.w=live?mark.power*gain.flourish*paint:0
-      if(live)place(mark)
-    }
   })
   // ctx.beam(material) makes a material a shaft of light for the picture:
   // a column, a ray, a gate of light drawn by any part of the game. Its
@@ -166,24 +75,12 @@ export function look(ctx){
     return Object.assign(beam(material),{blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor})
   }
   quality(ctx.low?1:2)
-  ctx.flourish=flourish
   ctx.beam=beam
   ctx.mark=sign
   ctx.look={
-    gain,levels,quality,fit,flourish,
+    gain,levels,quality,fit,
     get level(){return level},
     set(name,value){if(name in gain)gain[name]=+value},
-    auto(on){auto=!!on},
-    // A landing holds its drawing for two or three frames.
-    held:()=>holding,
-    // A reset or a teleport: drop the hold and every accent in flight.
-    cut(){
-      hold=0
-      holding=armed=false
-      was='ground'
-      fall=sweep=0
-      for(const mark of marks)mark.start=-10
-    }
   }
   if(typeof __CAPTURE__!=='undefined'&&__CAPTURE__)globalThis.look=ctx.look
   return ctx.look

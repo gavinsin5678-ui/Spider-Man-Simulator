@@ -212,7 +212,6 @@ export function createRoutes(ctx, own = chosen) {
         run.passed = t
         run.mark++
         away = 0
-        ctx.flourish?.('burst',p,run.mark === length ? 1.3 : .8)
         news.push({type:'pass',index:run.mark-1,last:run.mark === length,split:run.splits.at(-1)})
         if (run.mark === length) finish()
       } else {

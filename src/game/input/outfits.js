@@ -67,7 +67,7 @@ export function outfitPanel({wardrobe}) {
     '<div class="people" role="group" aria-labelledby="person-head"></div>'+
     '<h3 id="outfit-head">Outfit</h3>'+
     '<div class="wardrobe" role="group" aria-labelledby="outfit-head"></div>'+
-    '<button type="button" class="suit-toggle" aria-pressed="false"><span>Suit</span><b>No Suit</b></button>'+
+    '<button type="button" class="suit-toggle" aria-pressed="false"><span>Style</span><b>Casual</b></button>'+
     '<div class="outfit-say" role="status"></div>'+
     '<h3 id="rope-head">Rope color</h3>'+
     '<div class="webs" role="group" aria-labelledby="rope-head"></div>'
@@ -97,7 +97,7 @@ export function outfitPanel({wardrobe}) {
     for (const b of cast.children) b.setAttribute('aria-pressed',String(b.dataset.person === wardrobe.person.id))
     const suit = node.querySelector('.suit-toggle')
     suit.setAttribute('aria-pressed',String(wardrobe.suit))
-    suit.querySelector('b').textContent = wardrobe.suit ? 'Spider-Man Suit' : 'No Suit'
+    suit.querySelector('b').textContent = wardrobe.suit ? 'Acrobat Suit' : 'Casual'
   }
   const swatches = () => [...grid.children]
   const worn = () => grid.querySelector('[aria-pressed="true"]')
@@ -125,7 +125,7 @@ export function outfitPanel({wardrobe}) {
     if (e.target.closest('.suit-toggle')) {
       wardrobe.toggleSuit()
       paint()
-      return tell(wardrobe.suit ? 'Wearing Spider-Man Suit' : 'Wearing No Suit')
+      return tell(wardrobe.suit ? 'Wearing Acrobat Suit' : 'Wearing Casual')
     }
     const person = e.target.closest('[data-person]')
     if (person) return call(person.dataset.person)

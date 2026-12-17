@@ -34,11 +34,12 @@ function split(bytes){
 }
 
 async function pack(){
-  // Only the hands and denim sample the scan's color. Tailoring supplies
-  // its own normals. Keep the full-resolution model untouched.
-  const model='out/scans/Carla.glb'
-  const doc=existsSync(model) ? await io.read(model) : await placeholder()
-  if(!existsSync(model))console.log('Carla.glb not found; packing a procedural placeholder character.')
+  // Use the male source for the default player. Tailoring supplies its own
+  // normals, so keep the full-resolution model untouched.
+  const model=['Nathan','Carla'].find(name=>existsSync(`out/scans/${name}.glb`))
+  const doc=model ? await io.read(`out/scans/${model}.glb`) : await placeholder()
+  const character=model||'Nathan'
+  if(!model)console.log('Nathan.glb not found; packing a procedural boy character.')
   const [material]=doc.getRoot().listMaterials()
   material.setNormalTexture(null)
   const color=material.getBaseColorTexture()
@@ -46,10 +47,15 @@ async function pack(){
     .jpeg({quality:95,mozjpeg:true,chromaSubsampling:'4:4:4'}).toBuffer()
   color.setImage(jpeg).setMimeType('image/jpeg')
   const {descriptor,bytes}=split(await encode(doc))
-  if(descriptor.meshes.length!==1||!descriptor.nodes.some(n=>n.name==='Carla'&&n.mesh===0&&n.skin===0)||
+  const names=new Set(descriptor.skins?.[0]?.joints.map(i=>descriptor.nodes[i]?.name))
+  const handPair=[['LeftHand','RightHand'],['hand_l','hand_r']]
+  const fingers=['thumb','index','middle','ring','pinky']
+  if(descriptor.meshes.length!==1||!descriptor.nodes.some(n=>n.name===character&&n.mesh===0&&n.skin===0)||
     descriptor.skins?.length!==1||
     descriptor.images.length!==1||descriptor.materials[0].normalTexture||
     !descriptor.animations.some(a=>a.name==='Walk')||
+    !handPair.some(pair=>pair.every(name=>names.has(name)))||
+    !fingers.every(digit=>names.has(`${digit}_01_l`)&&names.has(`${digit}_01_r`))||
     !descriptor.extensionsRequired.includes('EXT_meshopt_compression'))throw Error('Unexpected player rig')
   const paintings=[],images=[]
   async function add(name,path){

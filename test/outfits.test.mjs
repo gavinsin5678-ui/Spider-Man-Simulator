@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {register} from 'node:module'
 import {fileURLToPath} from 'node:url'
 import {readFileSync} from 'node:fs'
-import {outfits,outfit,dusk,slots,tailoring,dress,restain,garment,COAT,SHOE,CUFF,NONE} from '../src/player/wardrobe.js'
+import {outfits,outfit,dusk,acrobatSuit,slots,tailoring,dress,restain,garment,COAT,SHOE,CUFF,NONE} from '../src/player/wardrobe.js'
 import {closet,closetKey,earned,parse,goldTime,asks} from '../src/game/closet.js'
 
 import {webs,web,white,plain,swatch} from '../src/game/fiber/webs.js'
@@ -48,6 +48,16 @@ test('the default outfit is the figure as first cut',()=>{
   assert.deepEqual(target,source)
   const pixels=Uint8ClampedArray.from([51,51,89,255,12,200,180,255])
   assert.deepEqual(restain(pixels.slice(),dusk),pixels)
+})
+
+test('Acrobat Suit is a separate red-and-blue style over Casual',()=>{
+  assert.equal(acrobatSuit.id,'acrobat')
+  assert.equal(acrobatSuit.name,'Acrobat Suit')
+  assert.equal(acrobatSuit.jacket,0xc41d39)
+  assert.equal(acrobatSuit.lining,0x174bb6)
+  assert.equal(acrobatSuit.trousers,dusk.trousers)
+  assert.equal(acrobatSuit.shoes,0x174bb6)
+  assert.equal(outfit(acrobatSuit.id),undefined,'the style toggle is separate from unlocked outfits')
 })
 
 test('an outfit moves the garments and leaves skin, ink, metal and the small details alone',()=>{

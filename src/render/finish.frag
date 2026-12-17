@@ -6,7 +6,7 @@ uniform vec2 shaftPx;
 uniform vec2 stepSize;
 uniform float nearZ,farZ,focus,paint,night,vision,inkLoad;
 uniform vec3 sunRay;
-uniform vec4 press,extra,burst,dash,panel;
+uniform vec4 press;
 varying vec2 point;
 vec4 filmDepths;
 float actorMask;
@@ -90,73 +90,6 @@ vec3 scan(vec2 p, float z) {
   // burnt out to white: the brightest plate is held and the others follow.
   if(beamMask>.001)printed*=1./max(1.,mix(1.,max(max(printed.r,printed.g),printed.b)*.88,beamMask));
   return printed;
-}
-// Drawn accents for the big moments, redrawn twelve times a second.
-// Each is a few lines of ink around a point of the picture.
-vec3 flourishes(vec3 col,vec2 p,float grain){
-  float aspect=stepSize.y/stepSize.x;
-  float open=1.-actorMask;
-  if(burst.w>.001){
-    // A catch: a jagged star thrown out from the anchor, hollow and thinning.
-    vec2 d=(p-burst.xy)*vec2(aspect,1.);
-    float r=length(d),a=atan(d.y,d.x)*(13./6.2832);
-    float frame=floor(burst.z*4.);
-    float ray=floor(a+frame*.37),tip=abs(fract(a+frame*.37)-.5)*2.;
-    float jag=hash(vec2(ray,frame+3.));
-    float reach=(.035+.085*sqrt(burst.z))*(.6+.55*burst.w);
-    float star=reach*(.42+tip*(.5+.9*jag));
-    float fade=(1.-burst.z)*(1.-burst.z)*min(1.,burst.w);
-    float pen=.0026+.004*(1.-burst.z);
-    float line=1.-smoothstep(pen,pen*1.8,abs(r-star));
-    float red=1.-smoothstep(pen,pen*1.8,abs(r-star-.0052));
-    float blue=1.-smoothstep(pen,pen*1.8,abs(r-star+.0052));
-    float flecks=step(.58,jag)*(1.-smoothstep(.1,.22,1.-tip))*step(star*1.25,r)*step(r,star*(1.5+.6*jag));
-    col=mix(col,vec3(1.25,.16,.42),.8*red*fade*open);
-    col=mix(col,vec3(.1,.86,1.2),.8*blue*fade*open);
-    col=mix(col,vec3(1.5,1.42,1.2),max(line,flecks)*fade*open);
-  }
-  if(dash.w>.001){
-    // A rush: short strokes thrown out in threes and fours from the
-    // point we are heading for, each bunch one colour of the press.
-    // The middle of the view, where the next mark is read, stays clear.
-    vec2 d=(p-dash.xy)*vec2(aspect,1.);
-    float r=length(d),a=atan(d.y,d.x)*(72./6.2832);
-    float frame=floor(time*12.);
-    float ray=floor(a),across=abs(fract(a)-.5);
-    float bunch=floor(ray*.25);
-    float h=hash(vec2(ray,frame)),g=hash(vec2(ray+31.,frame));
-    float c=hash(vec2(bunch+19.,frame));
-    float from=.44+.32*hash(vec2(bunch+7.,frame))+.05*g;
-    float along=(r-from)/(.06+.15*h);
-    float body=smoothstep(0.,.3,along)*(1.-smoothstep(.5,1.,along));
-    float width=(.0011+.003*g)*body;
-    float line=step(.58,hash(vec2(bunch,frame)))*step(.22,h)*step(0.,along)*step(along,1.)*
-      (1.-smoothstep(width,width+.0014,across*r*(6.2832/72.)));
-    vec3 tint=c<.34?vec3(1.42,1.3,1.08):c<.6?vec3(.3,1.08,1.45):c<.84?vec3(1.45,.28,.6):vec3(.07,.04,.2);
-    float clear=smoothstep(.2,.36,length((p-.5)*vec2(aspect,1.)));
-    col=mix(col,tint,.82*line*min(1.,dash.w)*open*clear);
-  }
-  if(panel.w>.001){
-    // A hard landing: wedges of light spring from the feet and a flat
-    // ring runs out along the ground.
-    vec2 d=(p-panel.xy)*vec2(aspect,1.);
-    float r=length(d),a=atan(d.y,d.x)*(30./6.2832);
-    float frame=floor(panel.z*3.);
-    float ray=floor(a+frame*.41),across=abs(fract(a+frame*.41)-.5);
-    float h=hash(vec2(ray,frame+11.));
-    float fade=(1.-panel.z)*(1.-panel.z)*min(1.,panel.w);
-    float inner=.06+.2*panel.z+.07*h;
-    float body=smoothstep(inner,inner+.1,r)*(1.-smoothstep(inner+.1,inner+.2+.2*h,r));
-    float wedge=step(.55,h)*smoothstep(0.,.08,body)*(1.-smoothstep(.0,.0045*body+.0005,across*r*(6.2832/30.)))*
-      step(inner,r)*step(-.02,d.y+.3*abs(d.x));
-    float ring=length(d*vec2(1.,2.9));
-    float wave=.07+.45*panel.z;
-    float shock=(1.-smoothstep(.004,.011,abs(ring-wave)))*step(.35,hash(vec2(floor(a*.5),frame)));
-    float plain=step(panel.z,.34)*min(1.,panel.w);
-    col=mix(col,mix(vec3(.16,.07,.38),vec3(1.3,.5,.36),smoothstep(.2,.5,gray(col))),.26*plain*open);
-    col=mix(col,vec3(1.5,1.36,1.02),max(wedge*.9,shock)*fade*open);
-  }
-  return col;
 }
 /* actor */
 void main(){
@@ -272,7 +205,6 @@ void main(){
   }
   work=edgeActor(work,p,z);
   work=impressionInk(work,p,q,dots,grain);
-  if(extra.x>.001)work=flourishes(work,p,grain);
   col=mix(col,work,paint);
   gl_FragColor=vec4(filmic(max(col,vec3(0.))),1.);
 }

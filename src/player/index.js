@@ -7,7 +7,7 @@ import { hair, hairSpring } from './hair.js'
 import { shoes } from './shoes.js'
 import { print } from './print.js'
 import { denim, redye } from './denim.js'
-import { dusk, outfit, dress, COAT, NONE, citySuit } from './wardrobe.js'
+import { dusk, outfit, dress, COAT, NONE, acrobatSuit } from './wardrobe.js'
 import { layers, depth } from './layers.js'
 import { cavities } from './occlusion.js'
 import { droplets } from './wet.js'
@@ -112,7 +112,7 @@ export function makePlayer(asset, shared = {}, look = {}) {
     if (own) for (const i of own.at) pigment.array.set(own.own,i)
     pigment.needsUpdate = true
     if (set.trousers !== worn.trousers) redye(uniforms.twill.value,set)
-    uniforms.costume.value = +(set === citySuit)
+    uniforms.costume.value = +(set === acrobatSuit)
     worn = set
   }
   // The offline capture build can measure the rig between replayed ticks.

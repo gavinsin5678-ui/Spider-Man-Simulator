@@ -224,7 +224,6 @@ export function hair(table) {
   loose([[-64,1742,-132],[-82,1729,-124],[-87,1715,-116],[-80,1705,-114],
     [-68,1712,-119],[-70,1722,-125],[-78,1725,-127]],4,1.16)
 
-  headphones(table)
 }
 
 function headphones({panel,put,cord,tri}) {

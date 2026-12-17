@@ -389,32 +389,44 @@ void main(){
 
   if(costume>.5){
     if(cloth||kind==HOOD||kind==HAND||kind==LEATHER){
-      vec3 suit=kind==DENIM?vec3(.035,.12,.38):kind==HOOD?vec3(.59,.025,.055):
-        kind==JACKET&&abs(rest.x)>130.?vec3(.035,.12,.38):
-        kind==HAND||kind==LEATHER?vec3(.57,.02,.045):vec3(.59,.025,.055);
-      float angle=atan(rest.x,rest.z);
-      float radius=length(rest.xz);
-      float aa=max(fwidth(radius),.5);
-      float rays=lineAA(sin(angle*8.)*radius,1.8,aa);
-      float rings=lineAA(sin(radius*.055+rest.y*.004)*18.,1.4,aa);
-      float web=max(rays,rings);
-      c=mix(suit*(.48+.38*sky+.44*lamp)+bounce*.24,
-        suit*(.22+.25*sky+.24*lamp),web*.72);
+      vec3 red=vec3(.62,.018,.073),blue=vec3(.025,.12,.48);
+      vec3 suit=kind==DENIM?blue:kind==JACKET&&abs(rest.x)>130.?blue:red;
+      if(kind==JACKET){
+        float shoulder=smoothstep(1300.,1370.,rest.y)*(1.-smoothstep(1410.,1450.,rest.y));
+        suit=mix(suit,blue,shoulder*.78);
+      }
+      float plane=smoothstep(-.08,.24,dot(N,sun)+.13*sky+.04*tooth);
+      c=mix(suit*(.2+.28*sky+.28*lamp)+bounce*.18,
+        suit*(.48+.38*sky+.44*lamp)+bounce*.24,plane);
+      float aa=max(fwidth(rest.x),fwidth(rest.y));
+      float seams=0.;
+      if(kind==JACKET||kind==PRINT){
+        float side=lineAA(abs(rest.x)-132.,1.7,aa);
+        float yoke=lineAA(rest.y-(1380.-.24*abs(rest.x)),1.6,aa)*smoothstep(1190.,1260.,rest.y);
+        float center=lineAA(rest.x,1.5,aa)*step(0.,rest.z);
+        seams=max(max(side,yoke),center);
+      }else if(kind==DENIM){
+        float side=lineAA(abs(rest.x)-73.,1.5,aa)*smoothstep(275.,345.,rest.y);
+        float knee=lineAA(rest.y-505.,1.35,aa)*smoothstep(34.,56.,abs(rest.x));
+        seams=max(side,knee);
+      }
+      c=mix(c,vec3(.012,.012,.025),seams*.94);
     }
     if(kind==FACE){
-      vec3 mask=vec3(.58,.018,.042);
-      float angle=atan(rest.x,rest.z),radius=length(rest.xz);
-      float web=max(lineAA(sin(angle*8.)*radius,1.8,.7),
-        lineAA(sin(radius*.055+(rest.y-1600.)*.006)*18.,1.4,.7));
-      c=mix(mask*(.48+.4*sky+.45*lamp),mask*(.22+.2*sky),web*.72);
-      vec2 eye=vec2((abs(rest.x)-27.)*.1,(rest.y-1615.)*.18);
+      vec3 mask=vec3(.62,.018,.073);
+      float plane=smoothstep(-.08,.24,dot(N,sun)+.13*sky+.04*tooth);
+      c=mix(mask*(.2+.28*sky+.28*lamp),mask*(.48+.4*sky+.45*lamp),plane);
+      vec2 eye=vec2((abs(rest.x)-28.)*.095,
+        (rest.y-1615.+.14*(abs(rest.x)-28.))*.17);
       float eyeRadius=length(eye);
-      c=mix(c,vec3(.025,.018,.035),1.-smoothstep(1.02,1.22,eyeRadius));
-      c=mix(c,vec3(.88,.9,.91)*(.62+.3*sky+.27*lamp),1.-smoothstep(.82,1.,eyeRadius));
+      float rim=1.-smoothstep(.96,1.12,eyeRadius);
+      float lens=1.-smoothstep(.76,.88,eyeRadius);
+      c=mix(c,vec3(.012,.012,.025),rim);
+      c=mix(c,vec3(.9,.93,.96)*(.62+.3*sky+.27*lamp),lens);
     }
   }
 
-  if(kind==HAND){
+  if(kind==HAND&&costume<=.5){
     float a=clamp(.45*max(fwidth(mark.x),fwidth(mark.y)),.005,2.);
     vec2 q=abs(mark);
     float shape=pow(pow(q.x,3.1)+pow(q.y,3.1),1./3.1);

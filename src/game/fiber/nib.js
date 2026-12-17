@@ -127,5 +127,5 @@ export function createNib(ctx) {
     }
     count=size=start=0
   }
-  return {begin,point,end,flush,face}
+  return {begin,point,end,flush}
 }
