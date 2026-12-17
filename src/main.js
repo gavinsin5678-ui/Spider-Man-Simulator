@@ -29,7 +29,7 @@ import {racePanel} from './game/routes/panel.js'
 import {island,remember,linkedMap,mapName} from './map.js'
 import {splitMode} from './island/perf/runs.js'
 import {earlyMode,androidPhone} from './island/perf/early.js'
-import {livePill,citySwitch,hold} from './game/live.js'
+import {livePill,citySwitch} from './game/live.js'
 
 let canvas=document.getElementById('scene')
 const screen=document.getElementById('dawn')
@@ -693,9 +693,6 @@ async function start(){
     }
   }else{
     screen.classList.add('ready')
-    // "Made with RenderBoy" reads in full through loading, then folds to
-    // its logo as the count of players does (game/live.js).
-    setTimeout(()=>document.getElementById('made-with')?.classList.add('folded'),hold)
     realtime(ctx,game,wardrobe)
     gfx.ready()
   }

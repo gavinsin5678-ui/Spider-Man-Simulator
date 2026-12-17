@@ -55,29 +55,3 @@ input,textarea,[contenteditable]:not([contenteditable="false"]){
 #dawn.error #dawn-percent{display:none}
 #dawn button{font:inherit;border:none;background:#ffce94;color:#18152f;cursor:pointer;padding:.34em 1em;margin:.8em}
 @media(prefers-reduced-motion:reduce){#dawn-progress .sun{animation:none}}
-/* "Made with RenderBoy" (src/renderboy.js): its logo, then the words, one
-   link, taken by a finger at once. */
-.renderboy{display:inline-flex;align-items:center;gap:7px;pointer-events:auto;touch-action:manipulation;
-  color:inherit;text-decoration:none;white-space:nowrap}
-.renderboy b{font-weight:inherit}
-.renderboy .logo{flex:none;display:block;width:24px;height:22px;pointer-events:none}
-/* In the lower right corner once play starts:
-   the city switcher's chip (game/live.js), mirrored in the opposite corner,
-   once the type is ready. It gives way to an open card, and on a touch
-   screen to the thumbs once play starts (the menus carry it there). */
-#made-with{position:fixed;z-index:7;right:calc(env(safe-area-inset-right,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);
-  padding:6px 13px 6px 9px;border-radius:999px;background:rgba(21,19,42,.72);box-shadow:0 2px 10px rgba(0,0,0,.25);
-  font:italic 800 17px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#fff3dc;
-  -webkit-tap-highlight-color:transparent}
-#made-with{gap:0;transition:background .15s,padding .6s ease}
-#made-with b{color:#ffbd75}
-/* Folded to the logo a few seconds into play, as the count of players
-   folds (game/live.js), the words open again under a mouse. */
-#made-with span{display:block;overflow:hidden;max-width:11em;margin-left:7px;transition:max-width .6s ease,margin-left .6s ease,opacity .45s ease}
-#made-with.folded{padding:6px 9px}
-#made-with.folded span{max-width:0;margin-left:0;opacity:0}
-@media(hover:hover){#made-with.folded:is(:hover,:focus-visible){padding:6px 13px 6px 9px}#made-with.folded:is(:hover,:focus-visible) span{max-width:11em;margin-left:7px;opacity:1}}
-#made-with:focus-visible{outline:2px solid #ef6161;outline-offset:3px}
-@media(hover:hover){#made-with:hover{background:rgba(21,19,42,.9)}}
-#dawn:not(.ready,[hidden])~#made-with,body:has(dialog[open]) #made-with{visibility:hidden}
-body:has(.ink-controls.touch):has(#dawn:is(.ready,[hidden])) #made-with{display:none}

@@ -365,17 +365,6 @@ body:has(>#open-full) .ink-controls .play .corner {top:calc(var(--top) + 50px)}
 .ink-controls .settings .switch[aria-pressed="false"] {color:#73444b}
 .ink-controls .settings .switch[aria-pressed="false"] svg {background:none;box-shadow:inset 0 0 0 1.5px #73444b66;opacity:.8}
 .ink-controls .settings .switch[aria-pressed="false"] b {opacity:.8}
-/* The two links sit on one line, and wrap whole when they don't fit. Each
-   reaches 8px above and below its line, for a finger, without moving it. */
-/* The credit: Made with RenderBoy over the game's source, each a line of
-   its own, large enough to read and to tap. */
-.ink-controls .credit {grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:0;margin:12px 0 -8px;font-size:16px;line-height:1}
-.ink-controls .credit a {display:inline-flex;align-items:center;gap:8px;margin:0;padding:9px 10px;color:var(--ink);text-decoration:none}
-.ink-controls .credit .renderboy b {font-weight:700}
-.ink-controls .credit .logo {width:28px;height:26px}
-.ink-controls .credit .github {width:20px;height:20px;fill:currentColor}
-.ink-controls .credit .dot {display:none}
-.ink-controls .credit a:is(:hover,:focus-visible) {color:var(--ink);text-decoration:underline}
 /* The sign-up row, under the options, and the same field on the results card. */
 .ink-controls .news {grid-column:1/-1;position:relative;margin-top:12px;padding-top:13px}
 /* The separator: an ink stroke like the one under the heading. */
@@ -503,7 +492,6 @@ body:has(>#open-full) .ink-controls .play .corner {top:calc(var(--top) + 50px)}
   .ink-controls .news .signup .join,.ink-controls .news .signup .done {grid-column:2;grid-row:1/span 2}
   .ink-controls .news .signup .done {min-height:42px}
   .ink-controls .news .signup .said {grid-column:1/-1}
-  .ink-controls .credit {flex-direction:row;gap:14px;margin-top:4px}
 }
 @media (max-height:575px) and (min-width:540px) and (max-width:639px) {
   .ink-controls {font-size:14px}

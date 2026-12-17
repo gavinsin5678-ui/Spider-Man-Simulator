@@ -479,13 +479,7 @@ async function visit(touch){
     assert.equal(await page.locator('#dawn-percent').textContent(),'100%')
     assert.equal(await page.locator('#dawn').getAttribute('data-type'),'ready')
     assert.equal(await page.locator('#poster,#open-full').count(),0,'Poster or full-game link shown outside a frame')
-    assert.equal(await page.locator('a[href]:not(.credit a,.renderboy),img,.mark,.watermark').count(),0)
-    assert.equal(await page.locator('svg.logo:not(.renderboy svg)').count(),0)
-    // "Made with RenderBoy" in the corner and on the pause menu and race
-    // card, each leaving for its page in a tab of its own.
-    for(const [href,target,rel,text] of await page.locator('a.renderboy').evaluateAll(links=>links.map(a=>[a.href,a.target,a.rel,a.textContent])))
-      assert.deepEqual([href,target,rel,text],['https://renderboy.dev/?ref=swingverse','_blank','noopener','Made with RenderBoy'])
-    assert.equal(await page.locator('#made-with').count(),1)
+    assert.equal(await page.locator('a[href],img,.mark,.watermark,.credit,.renderboy,#made-with').count(),0)
     assert.doesNotMatch(await page.locator('body').innerText(),/\bundefined\b|\bNaN\b/)
     await page.locator('.ink-controls.'+(touch?'touch':'keys')).waitFor()
     const script=assets.find(p=>p.endsWith('.js')&&front.includes(p))

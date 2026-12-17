@@ -281,8 +281,7 @@ export function overlay(on, state, invoke, canPulse=false) {
     if (!raceCard.hidden) return raceKeys?.(step)
     // The buttons on show, in reading order, on the card or the offered
     // panel: none that is hidden or meant for another kind of player. On
-    // the card, the kept piece's too, where it shows, and a link marked
-    // for the pad (renderboy.js).
+    // the card, the kept piece's too, where it shows.
     const card = panel.hidden ? pauseCard : panel
     const more = card === pauseCard ? kept.buttons() : []
     const buttons = [...card.querySelectorAll('button,a[data-pad]'),...more].filter(b=>b.getClientRects().length && getComputedStyle(b).visibility === 'visible')
