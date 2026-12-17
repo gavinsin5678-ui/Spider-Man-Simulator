@@ -2,12 +2,14 @@
 // compressed mesh, color map and walk, in a single binary resource. Each
 // other person (out/scans/people/<id>.glb) gets a pack of their own, read
 // only when that person is chosen.
+import {existsSync} from 'node:fs'
 import {writeFile,mkdir,readdir,rm} from 'node:fs/promises'
 import {NodeIO,Logger} from '@gltf-transform/core'
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions'
 import {dedup,meshopt,prune,resample} from '@gltf-transform/functions'
 import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer'
 import sharp from 'sharp'
+import {placeholder} from './placeholder.mjs'
 
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready])
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS)
@@ -34,9 +36,9 @@ function split(bytes){
 async function pack(){
   // Only the hands and denim sample the scan's color. Tailoring supplies
   // its own normals. Keep the full-resolution model untouched.
-  const doc=await io.read('out/scans/Carla.glb').catch(()=>{
-    throw Error('Missing out/scans/Carla.glb. See "Get the character model" in README.md.')
-  })
+  const model='out/scans/Carla.glb'
+  const doc=existsSync(model) ? await io.read(model) : await placeholder()
+  if(!existsSync(model))console.log('Carla.glb not found; packing a procedural placeholder character.')
   const [material]=doc.getRoot().listMaterials()
   material.setNormalTexture(null)
   const color=material.getBaseColorTexture()
@@ -44,7 +46,8 @@ async function pack(){
     .jpeg({quality:95,mozjpeg:true,chromaSubsampling:'4:4:4'}).toBuffer()
   color.setImage(jpeg).setMimeType('image/jpeg')
   const {descriptor,bytes}=split(await encode(doc))
-  if(descriptor.meshes.length!==1||!descriptor.nodes.some(n=>n.name==='Carla'&&n.mesh===0)||
+  if(descriptor.meshes.length!==1||!descriptor.nodes.some(n=>n.name==='Carla'&&n.mesh===0&&n.skin===0)||
+    descriptor.skins?.length!==1||
     descriptor.images.length!==1||descriptor.materials[0].normalTexture||
     !descriptor.animations.some(a=>a.name==='Walk')||
     !descriptor.extensionsRequired.includes('EXT_meshopt_compression'))throw Error('Unexpected player rig')

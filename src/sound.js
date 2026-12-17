@@ -3,7 +3,15 @@ import { createScene, durations, lengths, starts, song } from './sound/scene.js'
 async function decode(ctx,url,seconds) {
   const response = await fetch(url)
   if (!response.ok) throw new Error('Audio unavailable ('+response.status+')')
-  const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+  const data = await response.arrayBuffer()
+  const header = new TextDecoder().decode(new Uint8Array(data,0,Math.min(data.byteLength,128)))
+  // The ffmpeg-free build emits a short marked WAV, not an MP3.
+  if (header.includes('swingverse-silent')) {
+    const channels = new DataView(data).getUint16(22,true)
+    if (channels!==1 && channels!==2) throw new Error('Invalid silent audio fallback')
+    return {buffer:ctx.createBuffer(channels,Math.ceil(seconds*ctx.sampleRate),ctx.sampleRate),delay:0}
+  }
+  const buffer = await ctx.decodeAudioData(data)
   // Decoders without gapless MP3 support leave the encoder/decoder delay.
   const delay = buffer.duration-seconds>.022 ? 1105/48000 : 0
   return {buffer,delay}
