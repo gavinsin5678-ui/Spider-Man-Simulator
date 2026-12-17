@@ -79,11 +79,5 @@ input,textarea,[contenteditable]:not([contenteditable="false"]){
 @media(hover:hover){#made-with.folded:is(:hover,:focus-visible){padding:6px 13px 6px 9px}#made-with.folded:is(:hover,:focus-visible) span{max-width:11em;margin-left:7px;opacity:1}}
 #made-with:focus-visible{outline:2px solid #ef6161;outline-offset:3px}
 @media(hover:hover){#made-with:hover{background:rgba(21,19,42,.9)}}
-/* On the loading screen it sits under the percentage instead. */
-#dawn-made{margin-top:1.1em;font:italic 800 17px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#fff3dc;opacity:.85}
-#dawn-made b{color:#ffbd75}
-#dawn-made:is(:hover,:focus-visible){opacity:1}
-#dawn:not([data-type]) #dawn-made{visibility:hidden}
-#dawn[data-type="plain"] #dawn-made{font-family:'Arial Narrow',sans-serif;font-stretch:condensed}
 #dawn:not(.ready,[hidden])~#made-with,body:has(dialog[open]) #made-with{visibility:hidden}
 body:has(.ink-controls.touch):has(#dawn:is(.ready,[hidden])) #made-with{display:none}

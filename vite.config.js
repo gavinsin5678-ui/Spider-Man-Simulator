@@ -9,7 +9,7 @@ import { framed, fullGame, newTab, plainClick, tabKey, guardLink } from './src/c
 // change `origin` in a fork.
 const site={
   origin:'https://swingverse.app',
-  title:'swingverse',
+  title:'Spider Man Simulator',
   description:'Swing between towers through a painted city at sunset. Free in your browser: explore, or race the clock.',
   image:'share/card.jpg',
   imageAlt:'Rook swings on a line over a painted city at sunset, the sun low above the river and its bridge.',
@@ -86,7 +86,7 @@ async function icons(out){
   writeFileSync(out+'/apple-touch-icon.png',await draw(180))
   for(const size of [192,512])writeFileSync(out+`/icon-${size}.png`,await draw(size))
   writeFileSync(out+'/manifest.webmanifest',JSON.stringify({
-    name:site.title,short_name:'swingverse',start_url:'./',scope:'./',display:'standalone',
+    name:site.title,short_name:site.title,start_url:'./',scope:'./',display:'standalone',
     background_color:site.color,theme_color:site.color,
     icons:[
       {src:'./icon-192.png',sizes:'192x192',type:'image/png'},

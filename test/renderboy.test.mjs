@@ -23,17 +23,15 @@ test('RenderBoy\'s logo comes first, drawn in whole cells and not read out',()=>
   for (const [,d] of LOGO.matchAll(/ d="([^"]+)"/g)) assert.match(d,/^(M\d+ \d+h\d+v1h-\d+z)+$/)
 })
 
-test('loading shows the link under the percentage, and play in the corner',()=>{
+test('loading has no RenderBoy credit, and play keeps its corner link',()=>{
   const page = read('index.html')
+  assert.match(page,/<h1 id="dawn-title">Spider Man Simulator<\/h1>/)
+  assert.doesNotMatch(page,/<a id="dawn-made"/)
   const corner = page.match(/<a id="made-with"[^]*?<\/a>/)[0]
   assert(corner.includes(`href="${RENDERBOY}" target="_blank" rel="noopener"`))
   assert(corner.includes(LOGO))
   assert.equal(text(corner),'Made with RenderBoy')
-  const dawn = page.match(/<a id="dawn-made"[^]*?<\/a>/)[0]
-  assert.equal(dawn,corner.replace('id="made-with"','id="dawn-made"'))
-  // Under the percentage, in the page itself: no script stands before it.
-  assert(page.indexOf('id="dawn-percent"') < page.indexOf('id="dawn-made"'))
-  assert(page.indexOf('id="dawn-made"') < page.indexOf('src="/src/main.js"'))
+  assert(page.includes('<title>Spider Man Simulator</title>'))
   const css = read('src/screen.css')
   assert.match(css,/#dawn:not\(\.ready,\[hidden\]\)~#made-with,body:has\(dialog\[open\]\) #made-with\{visibility:hidden\}/)
   assert.match(css,/body:has\(\.ink-controls\.touch\):has\(#dawn:is\(\.ready,\[hidden\]\)\) #made-with\{display:none\}/)
