@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -27,8 +29,11 @@ jobs:
           cache: "npm"
       - name: Install dependencies
         run: npm ci
-      - name: Build
-        run: npm run build
+      - name: Prepare audio, scene, and build
+        run: |
+          npm run sound
+          npm run pack
+          npm run build
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
