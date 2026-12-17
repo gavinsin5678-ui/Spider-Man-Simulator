@@ -86,11 +86,11 @@ async function icons(out){
   writeFileSync(out+'/apple-touch-icon.png',await draw(180))
   for(const size of [192,512])writeFileSync(out+`/icon-${size}.png`,await draw(size))
   writeFileSync(out+'/manifest.webmanifest',JSON.stringify({
-    name:site.title,short_name:'swingverse',start_url:'/',display:'standalone',
+    name:site.title,short_name:'swingverse',start_url:'./',scope:'./',display:'standalone',
     background_color:site.color,theme_color:site.color,
     icons:[
-      {src:'/icon-192.png',sizes:'192x192',type:'image/png'},
-      {src:'/icon-512.png',sizes:'512x512',type:'image/png'}
+      {src:'./icon-192.png',sizes:'192x192',type:'image/png'},
+      {src:'./icon-512.png',sizes:'512x512',type:'image/png'}
     ]
   },null,2)+'\n')
 }
@@ -236,7 +236,7 @@ export default defineConfig(({command,mode})=>{
   const card=readFileSync(site.image)
   const version=hash(card).slice(0,10)
   return {
-    base:'/Spider-Man-Simulator/',
+    base:target==='build'?'/Spider-Man-Simulator/':'./',
     envDir:false,
     publicDir:false,
     define:{
