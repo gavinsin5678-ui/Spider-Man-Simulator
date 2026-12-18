@@ -54,20 +54,22 @@ function riggedPlayer(asset,shared){
   const scene=asset.scene
   const root=new T.Group()
   root.name='Rook'
-  root.add(scene)
+  const fitRoot=new T.Group()
+  root.add(fitRoot)
+  fitRoot.add(scene)
   const source=scene.getObjectByProperty('isSkinnedMesh',true)
   if(!source)throw new Error('Suit has no skinned mesh')
   const bounds=new T.Box3().setFromObject(scene)
   const height=bounds.max.y-bounds.min.y
   if(!(height>0))throw new Error('Suit has invalid dimensions')
   const scale=1.75/height
-  scene.scale.setScalar(scale)
-  scene.position.y=(scene.position.y-bounds.min.y)*scale
-  scene.updateMatrixWorld(true)
+  fitRoot.scale.setScalar(scale)
+  fitRoot.position.y=-bounds.min.y*scale
+  fitRoot.updateMatrixWorld(true)
   const controllerRoot=new T.Group()
   controllerRoot.position.copy(scene.position)
   controllerRoot.quaternion.copy(scene.quaternion)
-  root.add(controllerRoot)
+  fitRoot.add(controllerRoot)
   root.updateMatrixWorld(true)
   const skeleton=source.skeleton
   const actualBones=[...skeleton.bones]
@@ -94,14 +96,12 @@ function riggedPlayer(asset,shared){
       ? restWorld.get(ancestor).clone().invert().multiply(world)
       : world.clone()
     local.decompose(proxy.position,proxy.quaternion,proxy.scale)
-    proxy.position.multiplyScalar(scale)
     proxy.scale.set(1,1,1)
     const p=new T.Vector3(),q=new T.Quaternion()
     world.decompose(p,q,new T.Vector3())
     p.multiplyScalar(scale)
     bind.push(new T.Matrix4().compose(p,q,new T.Vector3(1,1,1)))
-    return {actual,proxy,position:actual.position.clone(),quaternion:actual.quaternion.clone(),
-      proxyPosition:null,proxyQuaternion:null}
+    return {actual,proxy,quaternion:actual.quaternion.clone(),proxyQuaternion:null}
   })
   const index=Object.fromEntries(bones.map((bone,i)=>[bone.name,i]))
   const addBone=(name,parentName)=>{
@@ -143,6 +143,19 @@ function riggedPlayer(asset,shared){
     look:u(new T.Vector4()),motion:u(new T.Vector4()),recognition:u(new T.Vector3()),
     flow:u(new T.Vector3()),curlLag:u(new T.Vector3()),damp:u(new T.Vector2(-1e4,0))
   }
+  const unlit=material=>{
+    const map=material.map||null
+    if(map)map.colorSpace=T.SRGBColorSpace
+    const basic=new T.MeshBasicMaterial({
+      color:material.color?.clone()||new T.Color(0xffffff),
+      map,alphaMap:material.alphaMap||null,transparent:material.transparent,
+      opacity:material.opacity,alphaTest:material.alphaTest,side:material.side,
+      vertexColors:material.vertexColors,depthWrite:material.depthWrite,
+      depthTest:material.depthTest,toneMapped:true
+    })
+    basic.name=material.name
+    return basic
+  }
   scene.traverse(object=>{
     if(!object.isMesh)return
     object.frustumCulled=false
@@ -150,16 +163,12 @@ function riggedPlayer(asset,shared){
     object.castShadow=true
     object.receiveShadow=true
     const materials=Array.isArray(object.material)?object.material:[object.material]
-    for(const material of materials){
-      material.toneMapped=true
-      if(material.map)material.map.colorSpace=T.SRGBColorSpace
-    }
+    object.material=Array.isArray(object.material)?materials.map(unlit):unlit(object.material)
   })
   const feet=[new T.Vector3(),new T.Vector3()]
   const eyes=new T.Vector3()
   const animate=movement({table,root,uniforms,feet,eyes})
   for(const joint of actualRest){
-    joint.proxyPosition=joint.proxy.position.clone()
     joint.proxyQuaternion=joint.proxy.quaternion.clone()
   }
   const follow=hairSpring(table,root)
@@ -183,10 +192,6 @@ function riggedPlayer(asset,shared){
     for(const joint of actualRest){
       const delta=joint.proxyQuaternion.clone().invert().multiply(joint.proxy.quaternion)
       joint.actual.quaternion.copy(joint.quaternion).multiply(delta).normalize()
-      if(joint.actual.name==='hip'||joint.actual.name==='ball_l'||joint.actual.name==='ball_r'){
-        joint.actual.position.copy(joint.position)
-          .addScaledVector(joint.proxy.position.clone().sub(joint.proxyPosition),1/scale)
-      }
     }
     root.updateMatrixWorld(true)
     for(let i=0;i<2;i++){

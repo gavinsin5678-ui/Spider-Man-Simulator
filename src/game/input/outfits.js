@@ -1,9 +1,7 @@
 // The Character panel: offered to the pause menu (overlay.js offer), it
-// takes the menu's place when its entry is chosen (or from the results card
-// when a run opens an outfit), until Back. Person: one portrait a person, named. Outfit: one swatch a set, its jacket with its lining, named; a
-// locked set shows its lock and what it asks for. Rope color: one swatch
-// a color. Choosing applies at once, on the figure behind the card, which
-// stays in view.
+// takes the menu's place when its entry is chosen (or from the results card),
+// until Back. Person and rope color changes apply at once to the figure
+// behind the card, which stays in view.
 import './outfits.css'
 import { css } from '../../player/wardrobe.js'
 
@@ -51,11 +49,9 @@ export function step(count, at, move) {
 
 // `wardrobe` lists the people (`people`), gives the one playing (`person`)
 // and changes them by id (`cast`, which answers once they have arrived);
-// it lists the sets ({set,open,ask}), gives the set worn and
-// chooses one by id, answering {set} or {set,locked}; it lists the rope
-// colors ({id,name,swatch}), gives the one in use (`web`) and changes it
-// by id (`dye`). The panel fills the menu's own panel when opened, and
-// the menu's `back` returns from it.
+// toggles between its two suits; and lists the rope colors (`webs`), gives
+// the one in use (`web`) and changes it by id (`dye`). The panel fills the
+// menu's own panel when opened, and the menu's `back` returns from it.
 export function outfitPanel({wardrobe}) {
   const node = document.createElement('div')
   node.className = 'outfits'
@@ -65,49 +61,27 @@ export function outfitPanel({wardrobe}) {
     `<button type="button" class="back">${arrow}<span>Back</span></button></header>`+
     '<h3 id="person-head">Person</h3>'+
     '<div class="people" role="group" aria-labelledby="person-head"></div>'+
-    '<h3 id="outfit-head">Outfit</h3>'+
-    '<div class="wardrobe" role="group" aria-labelledby="outfit-head"></div>'+
     '<button type="button" class="suit-toggle" aria-pressed="false"><span>Suit</span><b>Brand New Day</b></button>'+
     '<div class="outfit-say" role="status"></div>'+
     '<h3 id="rope-head">Rope color</h3>'+
     '<div class="webs" role="group" aria-labelledby="rope-head"></div>'
-  const grid = node.querySelector('.wardrobe'), say = node.querySelector('.outfit-say')
+  const say = node.querySelector('.outfit-say')
   const lines = node.querySelector('.webs'), cast = node.querySelector('.people')
   lines.innerHTML = webMarkup(wardrobe.webs,wardrobe.web.id)
   cast.innerHTML = personMarkup(wardrobe.people,wardrobe.person.id)
   const backButton = node.querySelector('.back')
-  let drawn = '', back = () => {}
+  let back = () => {}
 
   function tell(text, locked=false) {
     say.textContent = text
     say.classList.toggle('locked',locked)
   }
-  // Draw the swatches again only when what is open has changed.
   function paint() {
-    const worn = wardrobe.worn.id
-    const key = wardrobe.list.map(o=>o.set.id+(o.open ? '' : '-')).join()
-    if (key !== drawn) {
-      drawn = key
-      const focused = document.activeElement?.dataset?.outfit
-      grid.innerHTML = markup(wardrobe.list,worn)
-      if (focused) grid.querySelector(`[data-outfit="${focused}"]`)?.focus()
-    }
-    for (const b of grid.children) b.setAttribute('aria-pressed',String(b.dataset.outfit === worn))
     for (const b of lines.children) b.setAttribute('aria-pressed',String(b.dataset.web === wardrobe.web.id))
     for (const b of cast.children) b.setAttribute('aria-pressed',String(b.dataset.person === wardrobe.person.id))
     const suit = node.querySelector('.suit-toggle')
     suit.setAttribute('aria-pressed',String(wardrobe.suit==='armored'))
     suit.querySelector('b').textContent = wardrobe.suit==='armored' ? 'Iron Spider' : 'Brand New Day'
-  }
-  const swatches = () => [...grid.children]
-  const worn = () => grid.querySelector('[aria-pressed="true"]')
-
-  function choose(button) {
-    const {set,locked} = wardrobe.choose(button.dataset.outfit)
-    paint()
-    const name = button.querySelector('b').textContent
-    if (locked) tell(name+' · '+locked,true)
-    else tell('Wearing '+set.name)
   }
   // Someone new may take a moment to arrive; the last one chosen wins.
   let asked = null
@@ -135,16 +109,10 @@ export function outfitPanel({wardrobe}) {
       paint()
       return tell('Rope color: '+wardrobe.web.name)
     }
-    const button = e.target.closest('.swatch')
-    if (button) choose(button)
   })
-  // The arrows move through the outfits, then down to the rope colors (a
-  // row of their own) and up again to Back.
   function move(by) {
-    // Swatches a row as laid out: all six on one row on a short screen.
-    const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length || COLUMNS
-    if (Math.abs(by) === COLUMNS) by = Math.sign(by)*columns
-    const all = swatches(), webs = [...lines.children], people = [...cast.children], at = document.activeElement
+    const webs = [...lines.children], people = [...cast.children], at = document.activeElement
+    const suit = node.querySelector('.suit-toggle')
     if (at === backButton || !node.contains(at)) {
       if (by > 0) (cast.querySelector('[aria-pressed="true"]') || people[0]).focus()
       return
@@ -153,21 +121,19 @@ export function outfitPanel({wardrobe}) {
       const i = people.indexOf(at)
       if (Math.abs(by) === 1) return people[(i+by+people.length)%people.length].focus()
       if (by < 0) return backButton.focus()
-      return (all[Math.min(all.length-1,Math.round(i*(columns-1)/Math.max(1,people.length-1)))] || all[0]).focus()
+      return suit.focus()
+    }
+    if (at === suit) {
+      if (by < 0) return (cast.querySelector('[aria-pressed="true"]') || people[0]).focus()
+      if (by > 0) return webs[0]?.focus()
+      return
     }
     if (webs.includes(at)) {
       const i = webs.indexOf(at)
       if (Math.abs(by) === 1) return webs[(i+by+webs.length)%webs.length].focus()
-      if (by < 0) (all[Math.min(all.length-1,all.length-columns+Math.round(i*(columns-1)/(webs.length-1)))] || all[0]).focus()
+      if (by < 0) suit.focus()
       return
     }
-    const i = all.indexOf(at)
-    if (by === columns && i+columns >= all.length) {
-      const column = i%columns
-      return webs[Math.round(column*(webs.length-1)/(columns-1))].focus()
-    }
-    const to = step(all.length,i,by)
-    ;(to < 0 ? people[Math.round((i%columns)*(people.length-1)/(columns-1))] || backButton : all[to]).focus()
   }
   const arrows = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-COLUMNS, ArrowDown:COLUMNS}
   node.addEventListener('keydown',e=>{
@@ -184,7 +150,7 @@ export function outfitPanel({wardrobe}) {
     panel.append(node)
     paint()
     tell('')
-    ;(cast.querySelector('[aria-pressed="true"]') || worn() || backButton).focus({preventScroll:true})
+    ;(cast.querySelector('[aria-pressed="true"]') || node.querySelector('.suit-toggle') || backButton).focus({preventScroll:true})
   }
   return {node, open, paint,
     // For the menu's entry: its words, and the portrait of the person playing.
