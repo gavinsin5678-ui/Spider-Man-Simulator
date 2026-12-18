@@ -6,6 +6,8 @@ import { cadence } from './cadence.js'
 import { createFlow } from './flow.js'
 
 const loader = new GLTFLoader()
+const classicUrl = new URL('../../art/people/classic.glb', import.meta.url).href
+const armoredUrl = new URL('../../art/people/armored.glb', import.meta.url).href
 
 function styleGlb(scene) {
   const unlit = material => {
@@ -80,17 +82,15 @@ function riggedPlayer(asset) {
     })
   }
 
-  // Detect whether this player instance is the Iron Spider or Classic suit
   const isArmored = Boolean(asset?.scene?.name?.toLowerCase().includes('iron') ||
     asset?.scene?.children?.some(c => c.name?.toLowerCase().includes('iron')))
   let currentSuitKey = isArmored ? 'armored' : 'classic'
-  setModel('classic', './models/classic.glb')
-  if (isArmored) setModel('armored', './models/armored.glb')
+  setModel('classic', classicUrl)
+  if (isArmored) setModel('armored', armoredUrl)
 
-  // Expose global switcher so the menu toggle can swap suits instantaneously
   globalThis.switchHeroSuit = key => {
     currentSuitKey = key === 'armored' ? 'armored' : 'classic'
-    setModel(currentSuitKey, currentSuitKey === 'armored' ? './models/armored.glb' : './models/classic.glb')
+    setModel(currentSuitKey, currentSuitKey === 'armored' ? armoredUrl : classicUrl)
   }
 
   const makeSocket = (x, y, z) => {
