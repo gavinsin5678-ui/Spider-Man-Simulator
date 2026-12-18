@@ -18,49 +18,60 @@ function styleGlb(scene) {
       color: map ? 0xffffff : (material.color?.clone() || 0xd4af37),
       map,
       alphaMap: material.alphaMap || null,
-      transparent: Boolean(material.transparent),
-      opacity: material.opacity ?? 1,
-      alphaTest: material.alphaTest ?? 0,
+      transparent: false,
+      opacity: 1,
       side: T.DoubleSide,
       vertexColors: Boolean(material.vertexColors),
-      depthWrite: material.depthWrite ?? true,
-      depthTest: material.depthTest ?? true,
       toneMapped: true
     })
     basic.name = material.name || ''
     return basic
   }
 
-  // Convert SkinnedMesh into a clean, un-warped static Mesh using its rest geometry
-  // so mismatched Sketchfab FBX/Blender bind matrices never stretch or invert limbs.
-  const cleanGroup = new T.Group()
-  scene.updateMatrixWorld(true)
+  // Extract raw geometries directly without Sketchfab node/armature scale corruption
+  const rawMeshes = []
+  const totalBox = new T.Box3()
   scene.traverse(object => {
-    if (!object.isMesh) return
-    const materials = Array.isArray(object.material) ? object.material : [object.material]
-    const nextMat = Array.isArray(object.material) ? materials.map(unlit) : unlit(object.material)
-    const staticMesh = new T.Mesh(object.geometry.clone(), nextMat)
-    staticMesh.applyMatrix4(object.matrixWorld)
-    staticMesh.frustumCulled = false
-    staticMesh.castShadow = true
-    staticMesh.receiveShadow = true
-    cleanGroup.add(staticMesh)
+    if (!object.isMesh || !object.geometry) return
+    const geo = object.geometry.clone()
+    // Strip skinning attributes so Three.js treats it as pure static geometry
+    geo.deleteAttribute('skinIndex')
+    geo.deleteAttribute('skinWeight')
+    geo.computeBoundingBox()
+    if (geo.boundingBox && !geo.boundingBox.isEmpty()) {
+      totalBox.union(geo.boundingBox)
+      const materials = Array.isArray(object.material) ? object.material : [object.material]
+      const nextMat = Array.isArray(object.material) ? materials.map(unlit) : unlit(object.material)
+      rawMeshes.push(new T.Mesh(geo, nextMat))
+    }
   })
 
   const holder = new T.Group()
-  holder.add(cleanGroup)
-  holder.updateMatrixWorld(true)
-  const bounds = new T.Box3().setFromObject(cleanGroup)
-  const size = new T.Vector3()
-  bounds.getSize(size)
-  const maxDim = Math.max(size.x, size.y, size.z)
-  const scale = (maxDim > 0 && Number.isFinite(maxDim)) ? (1.75 / maxDim) : 1
-  holder.scale.setScalar(scale)
-  holder.position.set(
-    -((bounds.min.x + bounds.max.x) * 0.5) * scale,
-    Number.isFinite(bounds.min.y) ? (-bounds.min.y * scale) : 0,
-    -((bounds.min.z + bounds.max.z) * 0.5) * scale
-  )
+  if (rawMeshes.length && !totalBox.isEmpty()) {
+    const size = new T.Vector3()
+    totalBox.getSize(size)
+    // Auto-orient if the model was exported lying flat on Z (Y-up vs Z-up)
+    const cleanGroup = new T.Group()
+    for (const m of rawMeshes) {
+      m.frustumCulled = false
+      cleanGroup.add(m)
+    }
+    if (size.z > size.y * 1.4 && size.z > size.x * 1.4) {
+      cleanGroup.rotation.x = -Math.PI / 2
+      cleanGroup.updateMatrixWorld(true)
+      totalBox.setFromObject(cleanGroup)
+      totalBox.getSize(size)
+    }
+    const maxDim = Math.max(size.x, size.y, size.z)
+    const scale = (maxDim > 0 && Number.isFinite(maxDim)) ? (1.75 / maxDim) : 1
+    holder.scale.setScalar(scale)
+    holder.position.set(
+      -((totalBox.min.x + totalBox.max.x) * 0.5) * scale,
+      -totalBox.min.y * scale,
+      -((totalBox.min.z + totalBox.max.z) * 0.5) * scale
+    )
+    holder.add(cleanGroup)
+  }
   holder.updateMatrixWorld(true)
   return holder
 }
@@ -91,7 +102,7 @@ function riggedPlayer(asset) {
         activeModel = holder
         fitRoot.add(activeModel)
       }
-    })
+    }, undefined, err => console.error('Suit load error:', url, err))
   }
 
   const isArmored = Boolean(asset?.scene?.name?.toLowerCase().includes('iron') ||
