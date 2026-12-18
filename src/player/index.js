@@ -9,7 +9,7 @@ const loader = new GLTFLoader()
 const classicUrl = new URL('../../art/people/classic.glb', import.meta.url).href
 const armoredUrl = new URL('../../art/people/armored.glb', import.meta.url).href
 
-function styleGlb(scene, suitKey) {
+function styleGlb(scene) {
   const unlit = material => {
     if (!material) return new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide })
     const map = material.map || null
@@ -28,19 +28,14 @@ function styleGlb(scene, suitKey) {
     return basic
   }
 
-  // Keep ONLY the hero character meshes; discard Sketchfab diorama web-parachutes & Kingpin props
-  const keepPattern = suitKey === 'armored'
-    ? /ironspider/i
-    : /hero_spiderman/i
-
   const rawMeshes = []
   scene.traverse(object => {
     if (!object.isMesh || !object.geometry) return
-    const meshName = `${object.name} ${object.geometry.name || ''}`
-    if (!keepPattern.test(meshName)) return
     const geo = object.geometry.clone()
     geo.deleteAttribute('skinIndex')
     geo.deleteAttribute('skinWeight')
+    geo.computeBoundingBox()
+    if (!geo.boundingBox || geo.boundingBox.isEmpty()) return
     const materials = Array.isArray(object.material) ? object.material : [object.material]
     const nextMat = Array.isArray(object.material) ? materials.map(unlit) : unlit(object.material)
     const mesh = new T.Mesh(geo, nextMat)
@@ -53,7 +48,6 @@ function styleGlb(scene, suitKey) {
     const cleanGroup = new T.Group()
     for (const m of rawMeshes) cleanGroup.add(m)
 
-    // Flip 180 degrees upright (Sketchfab models exported upside-down along Y)
     cleanGroup.rotation.z = Math.PI
     cleanGroup.updateMatrixWorld(true)
 
@@ -75,7 +69,7 @@ function styleGlb(scene, suitKey) {
   return holder
 }
 
-function riggedPlayer(asset) {
+function riggedPlayer() {
   const root = new T.Group()
   root.name = 'Rook'
   const body = new T.Group()
@@ -86,6 +80,7 @@ function riggedPlayer(asset) {
   let activeModel = null
   const models = {}
   const loading = {}
+  let currentSuitKey = 'classic'
 
   function ensureSuit(key) {
     const target = key === 'armored' ? 'armored' : 'classic'
@@ -101,7 +96,7 @@ function riggedPlayer(asset) {
     loading[target] = true
     const url = target === 'armored' ? armoredUrl : classicUrl
     loader.load(url, gltf => {
-      const holder = styleGlb(gltf.scene, target)
+      const holder = styleGlb(gltf.scene)
       models[target] = holder
       if (currentSuitKey === target) {
         if (activeModel) fitRoot.remove(activeModel)
@@ -111,7 +106,6 @@ function riggedPlayer(asset) {
     }, undefined, err => console.error('Suit load error:', url, err))
   }
 
-  let currentSuitKey = 'classic'
   ensureSuit('classic')
   ensureSuit('armored')
 
@@ -151,12 +145,6 @@ function riggedPlayer(asset) {
   }
   function update(t, dt, speed, reset, action) {
     player.action = action
-    // Sync active 3D suit automatically with wardrobe.suit ('classic' | 'armored')
-    const desiredSuit = action?.wardrobe?.suit || action?.suit || globalThis.wardrobe?.suit
-    if (desiredSuit && desiredSuit !== currentSuitKey) {
-      currentSuitKey = desiredSuit === 'armored' ? 'armored' : 'classic'
-      ensureSuit(currentSuitKey)
-    }
     if (reset) pace.reset()
     pace.step(dt, action, true)
     const velocity = action?.velocity
@@ -204,5 +192,5 @@ function riggedPlayer(asset) {
 }
 
 export function makePlayer(asset, shared = {}, look = {}) {
-  return riggedPlayer(asset)
+  return riggedPlayer()
 }
