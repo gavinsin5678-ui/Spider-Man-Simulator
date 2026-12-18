@@ -9,7 +9,7 @@ const loader = new GLTFLoader()
 const classicUrl = new URL('../../art/people/classic.glb', import.meta.url).href
 const armoredUrl = new URL('../../art/people/armored.glb', import.meta.url).href
 
-function styleGlb(scene) {
+function styleGlb(scene, suitKey) {
   const unlit = material => {
     if (!material) return new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide })
     const map = material.map || null
@@ -28,42 +28,41 @@ function styleGlb(scene) {
     return basic
   }
 
-  // Extract raw geometries directly without Sketchfab node/armature scale corruption
+  // Keep ONLY the hero character meshes; discard Sketchfab diorama web-parachutes & Kingpin props
+  const keepPattern = suitKey === 'armored'
+    ? /ironspider/i
+    : /hero_spiderman/i
+
   const rawMeshes = []
-  const totalBox = new T.Box3()
   scene.traverse(object => {
     if (!object.isMesh || !object.geometry) return
+    const meshName = `${object.name} ${object.geometry.name || ''}`
+    if (!keepPattern.test(meshName)) return
     const geo = object.geometry.clone()
-    // Strip skinning attributes so Three.js treats it as pure static geometry
     geo.deleteAttribute('skinIndex')
     geo.deleteAttribute('skinWeight')
-    geo.computeBoundingBox()
-    if (geo.boundingBox && !geo.boundingBox.isEmpty()) {
-      totalBox.union(geo.boundingBox)
-      const materials = Array.isArray(object.material) ? object.material : [object.material]
-      const nextMat = Array.isArray(object.material) ? materials.map(unlit) : unlit(object.material)
-      rawMeshes.push(new T.Mesh(geo, nextMat))
-    }
+    const materials = Array.isArray(object.material) ? object.material : [object.material]
+    const nextMat = Array.isArray(object.material) ? materials.map(unlit) : unlit(object.material)
+    const mesh = new T.Mesh(geo, nextMat)
+    mesh.frustumCulled = false
+    rawMeshes.push(mesh)
   })
 
   const holder = new T.Group()
-  if (rawMeshes.length && !totalBox.isEmpty()) {
+  if (rawMeshes.length) {
+    const cleanGroup = new T.Group()
+    for (const m of rawMeshes) cleanGroup.add(m)
+
+    // Flip 180 degrees upright (Sketchfab models exported upside-down along Y)
+    cleanGroup.rotation.z = Math.PI
+    cleanGroup.updateMatrixWorld(true)
+
+    const totalBox = new T.Box3().setFromObject(cleanGroup)
     const size = new T.Vector3()
     totalBox.getSize(size)
-    // Auto-orient if the model was exported lying flat on Z (Y-up vs Z-up)
-    const cleanGroup = new T.Group()
-    for (const m of rawMeshes) {
-      m.frustumCulled = false
-      cleanGroup.add(m)
-    }
-    if (size.z > size.y * 1.4 && size.z > size.x * 1.4) {
-      cleanGroup.rotation.x = -Math.PI / 2
-      cleanGroup.updateMatrixWorld(true)
-      totalBox.setFromObject(cleanGroup)
-      totalBox.getSize(size)
-    }
     const maxDim = Math.max(size.x, size.y, size.z)
     const scale = (maxDim > 0 && Number.isFinite(maxDim)) ? (1.75 / maxDim) : 1
+
     holder.scale.setScalar(scale)
     holder.position.set(
       -((totalBox.min.x + totalBox.max.x) * 0.5) * scale,
@@ -86,18 +85,25 @@ function riggedPlayer(asset) {
 
   let activeModel = null
   const models = {}
+  const loading = {}
 
-  function setModel(key, url) {
-    if (models[key]) {
-      if (activeModel) fitRoot.remove(activeModel)
-      activeModel = models[key]
-      fitRoot.add(activeModel)
+  function ensureSuit(key) {
+    const target = key === 'armored' ? 'armored' : 'classic'
+    if (models[target]) {
+      if (activeModel !== models[target]) {
+        if (activeModel) fitRoot.remove(activeModel)
+        activeModel = models[target]
+        fitRoot.add(activeModel)
+      }
       return
     }
+    if (loading[target]) return
+    loading[target] = true
+    const url = target === 'armored' ? armoredUrl : classicUrl
     loader.load(url, gltf => {
-      const holder = styleGlb(gltf.scene)
-      models[key] = holder
-      if (currentSuitKey === key) {
+      const holder = styleGlb(gltf.scene, target)
+      models[target] = holder
+      if (currentSuitKey === target) {
         if (activeModel) fitRoot.remove(activeModel)
         activeModel = holder
         fitRoot.add(activeModel)
@@ -105,15 +111,13 @@ function riggedPlayer(asset) {
     }, undefined, err => console.error('Suit load error:', url, err))
   }
 
-  const isArmored = Boolean(asset?.scene?.name?.toLowerCase().includes('iron') ||
-    asset?.scene?.children?.some(c => c.name?.toLowerCase().includes('iron')))
-  let currentSuitKey = isArmored ? 'armored' : 'classic'
-  setModel('classic', classicUrl)
-  if (isArmored) setModel('armored', armoredUrl)
+  let currentSuitKey = 'classic'
+  ensureSuit('classic')
+  ensureSuit('armored')
 
   globalThis.switchHeroSuit = key => {
     currentSuitKey = key === 'armored' ? 'armored' : 'classic'
-    setModel(currentSuitKey, currentSuitKey === 'armored' ? armoredUrl : classicUrl)
+    ensureSuit(currentSuitKey)
   }
 
   const makeSocket = (x, y, z) => {
@@ -147,6 +151,12 @@ function riggedPlayer(asset) {
   }
   function update(t, dt, speed, reset, action) {
     player.action = action
+    // Sync active 3D suit automatically with wardrobe.suit ('classic' | 'armored')
+    const desiredSuit = action?.wardrobe?.suit || action?.suit || globalThis.wardrobe?.suit
+    if (desiredSuit && desiredSuit !== currentSuitKey) {
+      currentSuitKey = desiredSuit === 'armored' ? 'armored' : 'classic'
+      ensureSuit(currentSuitKey)
+    }
     if (reset) pace.reset()
     pace.step(dt, action, true)
     const velocity = action?.velocity
