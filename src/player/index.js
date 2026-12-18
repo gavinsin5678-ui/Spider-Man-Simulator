@@ -50,6 +50,131 @@ function assemble(asset, uniforms, look) {
   return { actor, bones:table.bones, bind:table.bind, exits }
 }
 
+function riggedPlayer(asset,shared){
+  const scene=asset.scene
+  const root=new T.Group()
+  root.name='Rook'
+  root.add(scene)
+  const source=scene.getObjectByProperty('isSkinnedMesh',true)
+  if(!source)throw new Error('Suit has no skinned mesh')
+  const skeleton=source.skeleton
+  const bones=[...skeleton.bones]
+  const bind=skeleton.boneInverses.map(matrix=>matrix.clone().invert())
+  const boneSet=new Set(bones)
+  const world=new Map()
+  scene.updateMatrixWorld(true)
+  for(const bone of bones)world.set(bone,bone.matrixWorld.clone())
+  for(const bone of bones){
+    if(bone.name==='root')continue
+    let parent=bone.parent
+    while(parent&&!boneSet.has(parent))parent=parent.parent
+    if(!parent)throw new Error('Suit joint is outside its skeleton: '+bone.name)
+    if(parent===bone.parent)continue
+    const matrix=world.get(parent).clone().invert().multiply(world.get(bone))
+    parent.add(bone)
+    matrix.decompose(bone.position,bone.quaternion,bone.scale)
+  }
+  scene.updateMatrixWorld(true)
+  const index=Object.fromEntries(bones.map((bone,i)=>[bone.name,i]))
+  const addBone=(name,parentName)=>{
+    if(index[name]!==undefined)return
+    const parentIndex=index[parentName]
+    if(parentIndex===undefined)throw new Error('Suit rig is missing '+parentName)
+    const bone=new T.Bone()
+    bone.name=name
+    bones[parentIndex].add(bone)
+    index[name]=bones.length
+    bones.push(bone)
+    bind.push(bind[parentIndex].clone())
+  }
+  addBone('spine_01','hip')
+  addBone('spine_02','spine_01')
+  addBone('spine_03','spine_02')
+  addBone('neck','spine_03')
+  addBone('head','neck')
+  for(const side of ['_l','_r']){
+    addBone(`shoulder${side}`,'spine_03')
+    addBone(`upperarm${side}`,`shoulder${side}`)
+    addBone(`lowerarm${side}`,`upperarm${side}`)
+    addBone(`hand${side}`,`lowerarm${side}`)
+    addBone(`upperleg${side}`,'hip')
+    addBone(`lowerleg${side}`,`upperleg${side}`)
+    addBone(`foot${side}`,`lowerleg${side}`)
+    addBone(`ball${side}`,`foot${side}`)
+    for(const digit of ['thumb','index','middle','ring','pinky']){
+      addBone(`${digit}_01${side}`,`hand${side}`)
+      addBone(`${digit}_02${side}`,`${digit}_01${side}`)
+      addBone(`${digit}_03${side}`,`${digit}_02${side}`)
+    }
+  }
+  const table={bones,bind,index}
+  const bounds=new T.Box3().setFromObject(scene)
+  const height=bounds.max.y-bounds.min.y
+  if(!(height>0))throw new Error('Suit has invalid dimensions')
+  const scale=1.82/height
+  scene.scale.setScalar(scale)
+  scene.position.y=(scene.position.y-bounds.min.y)*scale
+  scene.updateMatrixWorld(true)
+  const uniforms={
+    sun:u(new T.Vector3(.26,.225,-.94).normalize()),paint:u(1),wind:u(.65),
+    night:u(0),lit:u(1),time:u(0),...shared,
+    art:u(print()),twill:u(denim()),costume:u(0),
+    look:u(new T.Vector4()),motion:u(new T.Vector4()),recognition:u(new T.Vector3()),
+    flow:u(new T.Vector3()),curlLag:u(new T.Vector3()),damp:u(new T.Vector2(-1e4,0))
+  }
+  const toon=material=>{
+    const styled=new T.MeshToonMaterial({
+      color:material.color, map:material.map, normalMap:material.normalMap,
+      emissive:material.emissive, emissiveMap:material.emissiveMap,
+      alphaMap:material.alphaMap, aoMap:material.aoMap, lightMap:material.lightMap,
+      transparent:material.transparent, opacity:material.opacity,
+      alphaTest:material.alphaTest, side:material.side, vertexColors:material.vertexColors,
+      depthWrite:material.depthWrite, depthTest:material.depthTest
+    })
+    styled.name=material.name
+    return styled
+  }
+  scene.traverse(object=>{
+    if(!object.isMesh)return
+    object.material=Array.isArray(object.material)?object.material.map(toon):toon(object.material)
+    object.castShadow=true
+    object.receiveShadow=true
+  })
+  const feet=[new T.Vector3(),new T.Vector3()]
+  const eyes=new T.Vector3()
+  const animate=movement({table,root,uniforms,feet,eyes})
+  const follow=hairSpring(table,root)
+  const hold=poseHold(bones)
+  const direct=director()
+  const wrists=[new T.Vector3(),new T.Vector3()]
+  const player={root,feet,eyes,wrists,action:null,wallContacts:wallContacts(table),
+    cadence,pace:hold.pace,get outfit(){return worn},wear}
+  let worn=dusk
+  function wear(set){
+    if(typeof set==='string')set=outfit(set)
+    worn=set||dusk
+  }
+  function update(t,dt,speed,reset,action){
+    player.action=action
+    action=direct(action,dt,reset)
+    hold.restore()
+    animate(t,dt,speed,reset,action)
+    follow(dt,reset,uniforms.curlLag.value)
+    if(hold.apply(t,dt,reset,action,feet.stunt))root.updateMatrixWorld(true)
+    for(let i=0;i<2;i++){
+      const hand=bones[index[`hand${i===0?'_l':'_r'}`]]
+      hand.getWorldPosition(wrists[i])
+    }
+    feet.stroke=0
+  }
+  player.update=update
+  if(typeof __CAPTURE__!=='undefined'&&__CAPTURE__){
+    player.bones=bones
+    globalThis.rook=player
+  }
+  return player
+}
+
 // A person's own colour on the jacket's turquoise details (Rook keeps hers).
 // The parts are listed so a new outfit can paint them again after dyeing.
 const pool = [0x3c,0xde,0xd3]
@@ -69,6 +194,7 @@ function accent(actor, hex) {
 // `look` is a person other than Rook: their face, skin, hair and painted
 // features (see people/). Without one, the player is Rook.
 export function makePlayer(asset, shared = {}, look = {}) {
+  if(asset.scene.userData.riggedSuit)return riggedPlayer(asset,shared)
   const root = new T.Group()
   root.name = 'Rook'
   root.add(asset.scene)

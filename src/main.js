@@ -36,6 +36,8 @@ const screen=document.getElementById('dawn')
 const dial=document.getElementById('dawn-progress')
 const message=document.getElementById('dawn-message')
 const percent=document.getElementById('dawn-percent')
+const playButton=document.getElementById('dawn-play')
+const retryButton=document.getElementById('dawn-retry')
 const params=new URLSearchParams(location.search)
 const proof=__CAPTURE__&&params.has('proof')
 // The capture target can also run the real loop and menus, to test them step by step.
@@ -75,7 +77,8 @@ function failed(reason,error){
   screen.classList.remove('ready')
   screen.classList.add('error')
   message.textContent=reason
-  screen.querySelector('button').hidden=false
+  playButton.hidden=true
+  retryButton.hidden=false
 }
 
 function watch(scene){
@@ -134,7 +137,7 @@ function fresh(old){
   old.replaceWith(canvas)
   return canvas
 }
-screen.querySelector('button').onclick=()=>location.reload()
+retryButton.onclick=()=>location.reload()
 
 // Someone other than Rook: their model and their module, fetched together,
 // once. Without them, for any reason, Rook plays.
@@ -156,7 +159,7 @@ function fastest(){
   return times.length?Math.min(...times):null
 }
 
-function realtime(ctx,game,wardrobe){
+function realtime(ctx,game,wardrobe,suits){
   const sound=createSound()
   const assist=cameraAssist(),pulse=haptics()
   // Sound and music are on by default. Browsers let them start on the first key or tap.
@@ -206,7 +209,10 @@ function realtime(ctx,game,wardrobe){
     toggleMusic(){sound.toggleMusic();sync()},
     toggleSuit(){
       suitActive=!suitActive
-      game.actor.wear(suitActive?acrobatSuit:wardrobe.worn)
+      const suit=suitActive?'armored':'classic'
+      const next=game.swap(suitActive?'iron-spider':'rook',suits[suit])
+      next.wear(suitActive?acrobatSuit:wardrobe.worn)
+      release(ctx,next.root)
       refresh=true
     },
     assist,
@@ -270,7 +276,7 @@ function realtime(ctx,game,wardrobe){
   const character=outfitPanel({wardrobe:{
     get list(){return wardrobe.list},
     get worn(){return wardrobe.worn},
-    get suit(){return suitActive},
+    get suit(){return suitActive?'armored':'classic'},
     toggleSuit:actions.toggleSuit,
     choose(id){
       const answer=wardrobe.choose(id)
@@ -609,7 +615,7 @@ async function start(){
   await ctx.step('player')
   report?.stage('world')
   report?.phase('download')
-  const {asset}=await loading
+  const {asset,suits}=await loading
   report?.phase('rest')
   progress(.87);await later()
   mark=perf.now()
@@ -689,12 +695,16 @@ async function start(){
     window.study=study(ctx,game)
     if(live){
       game.summit()
-      realtime(ctx,game,wardrobe)
+      realtime(ctx,game,wardrobe,suits)
     }
   }else{
-    screen.classList.add('ready')
-    realtime(ctx,game,wardrobe)
-    gfx.ready()
+    screen.classList.add('loaded')
+    playButton.hidden=false
+    playButton.onclick=()=>{
+      screen.classList.add('ready')
+      realtime(ctx,game,wardrobe,suits)
+      gfx.ready()
+    }
   }
 }
 

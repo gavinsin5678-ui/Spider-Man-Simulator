@@ -35,13 +35,15 @@ function model(descriptor,block,low){
 }
 
 // A person other than Rook: a pack of their own, with no paintings.
-export async function person(id,progress=()=>{}){
+export async function person(id,progress=()=>{},low=false){
   const parts=__PEOPLE__[id]
   if(!parts)throw new Error('Unknown person')
   const file=await loadPack(parts,progress)
   const size=new DataView(file).getUint32(0,true)
   const {descriptor}=JSON.parse(new TextDecoder().decode(new Uint8Array(file,4,size)))
-  return model(descriptor,file.slice(4+size),false)
+  const asset=await model(descriptor,file.slice(4+size),low)
+  if(id==='iron-spider')asset.scene.userData.riggedSuit=true
+  return asset
 }
 
 export async function load(progress=()=>{},low=false,targets={}){
@@ -59,9 +61,13 @@ export async function load(progress=()=>{},low=false,targets={}){
     })
   })
 
-  const [asset,sky,...others]=await Promise.all([model(descriptor,file.slice(offset),low),...maps])
-  const art=Object.fromEntries(others.map(map=>[map.name,map]))
+  const [asset,sky,...rest]=await Promise.all([
+    model(descriptor,file.slice(offset),low),...maps,person('iron-spider',()=>{},low)
+  ])
+  const armored=rest.pop()
+  asset.scene.userData.riggedSuit=true
+  const art=Object.fromEntries(rest.map(map=>[map.name,map]))
   progress(1)
   perf.span('scene decode',fetched)
-  return {asset,sky,art}
+  return {asset,suits:{classic:asset,armored},sky,art}
 }
