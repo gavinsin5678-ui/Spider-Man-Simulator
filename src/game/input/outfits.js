@@ -81,6 +81,7 @@ export function outfitPanel({wardrobe}) {
     for (const b of cast.children) b.setAttribute('aria-pressed',String(b.dataset.person === wardrobe.person.id))
     const suit = node.querySelector('.suit-toggle')
     suit.setAttribute('aria-pressed',String(wardrobe.suit==='armored'))
+    suit.querySelector('b').textContent = wardrobe.suit==='armored' ? 'Iron Spider' : 'Brand New Day'
     window.switchHeroSuit?.(wardrobe.suit)
   }
   // Someone new may take a moment to arrive; the last one chosen wins.

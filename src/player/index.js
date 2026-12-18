@@ -9,7 +9,7 @@ const loader = new GLTFLoader()
 const classicUrl = new URL('../../art/people/classic.glb', import.meta.url).href
 const armoredUrl = new URL('../../art/people/armored.glb', import.meta.url).href
 
-function styleGlb(scene) {
+function styleGlb(scene, suitKey) {
   const unlit = material => {
     if (!material) return new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide })
     const map = material.map || null
@@ -28,7 +28,7 @@ function styleGlb(scene) {
     return basic
   }
 
-  const rawMeshes = []
+  const allMeshes = []
   scene.traverse(object => {
     if (!object.isMesh || !object.geometry) return
     const geo = object.geometry.clone()
@@ -40,8 +40,12 @@ function styleGlb(scene) {
     const nextMat = Array.isArray(object.material) ? materials.map(unlit) : unlit(object.material)
     const mesh = new T.Mesh(geo, nextMat)
     mesh.frustumCulled = false
-    rawMeshes.push(mesh)
+    allMeshes.push(mesh)
   })
+
+  // Keep only the character body/eye meshes (skip trailing Sketchfab diorama web-parachutes & Kingpin props)
+  const heroCount = suitKey === 'armored' ? 3 : 4
+  const rawMeshes = allMeshes.length > heroCount ? allMeshes.slice(0, heroCount) : allMeshes
 
   const holder = new T.Group()
   if (rawMeshes.length) {
@@ -96,7 +100,7 @@ function riggedPlayer() {
     loading[target] = true
     const url = target === 'armored' ? armoredUrl : classicUrl
     loader.load(url, gltf => {
-      const holder = styleGlb(gltf.scene)
+      const holder = styleGlb(gltf.scene, target)
       models[target] = holder
       if (currentSuitKey === target) {
         if (activeModel) fitRoot.remove(activeModel)
