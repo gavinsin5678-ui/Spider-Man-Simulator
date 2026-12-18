@@ -15,6 +15,7 @@ import { wallContacts } from './climb.js'
 import { cadence, poseHold } from './cadence.js'
 import { director } from './phases.js'
 import { figureShadows } from './shade.js'
+import { createFlow } from './flow.js'
 
 const u = value => ({value})
 
@@ -50,13 +51,16 @@ function assemble(asset, uniforms, look) {
   return { actor, bones:table.bones, bind:table.bind, exits }
 }
 
-function riggedPlayer(asset,shared){
+function riggedPlayer(asset){
   const scene=asset.scene
   const root=new T.Group()
   root.name='Rook'
+  const body=new T.Group()
   const fitRoot=new T.Group()
-  root.add(fitRoot)
+  root.add(body)
+  body.add(fitRoot)
   fitRoot.add(scene)
+  root.updateMatrixWorld(true)
   const source=scene.getObjectByProperty('isSkinnedMesh',true)
   if(!source)throw new Error('Suit has no skinned mesh')
   const bounds=new T.Box3().setFromObject(scene)
@@ -66,90 +70,23 @@ function riggedPlayer(asset,shared){
   fitRoot.scale.setScalar(scale)
   fitRoot.position.y=-bounds.min.y*scale
   fitRoot.updateMatrixWorld(true)
-  const controllerRoot=new T.Group()
-  controllerRoot.position.copy(scene.position)
-  controllerRoot.quaternion.copy(scene.quaternion)
-  fitRoot.add(controllerRoot)
-  root.updateMatrixWorld(true)
-  const skeleton=source.skeleton
-  const actualBones=[...skeleton.bones]
-  const actualSet=new Set(actualBones)
-  const sceneInverse=scene.matrixWorld.clone().invert()
-  const restWorld=new Map(actualBones.map(bone=>[
-    bone,sceneInverse.clone().multiply(bone.matrixWorld)
-  ]))
-  const proxyByActual=new Map(actualBones.map(bone=>{
-    const proxy=new T.Bone()
-    proxy.name=bone.name
-    return [bone,proxy]
-  }))
-  const bones=[...proxyByActual.values()]
-  const bind=[]
-  const actualRest=actualBones.map((actual,i)=>{
-    let ancestor=actual.parent
-    while(ancestor&&!actualSet.has(ancestor))ancestor=ancestor.parent
-    const proxy=proxyByActual.get(actual)
-    if(ancestor)proxyByActual.get(ancestor).add(proxy)
-    else controllerRoot.add(proxy)
-    const world=restWorld.get(actual)
-    const local=ancestor
-      ? restWorld.get(ancestor).clone().invert().multiply(world)
-      : world.clone()
-    local.decompose(proxy.position,proxy.quaternion,proxy.scale)
-    proxy.scale.set(1,1,1)
-    const p=new T.Vector3(),q=new T.Quaternion()
-    world.decompose(p,q,new T.Vector3())
-    p.multiplyScalar(scale)
-    bind.push(new T.Matrix4().compose(p,q,new T.Vector3(1,1,1)))
-    return {actual,proxy,quaternion:actual.quaternion.clone(),proxyQuaternion:null}
-  })
-  const index=Object.fromEntries(bones.map((bone,i)=>[bone.name,i]))
-  const addBone=(name,parentName)=>{
-    if(index[name]!==undefined)return
-    const parentIndex=index[parentName]
-    if(parentIndex===undefined)throw new Error('Suit rig is missing '+parentName)
-    const bone=new T.Bone()
-    bone.name=name
-    bones[parentIndex].add(bone)
-    index[name]=bones.length
-    bones.push(bone)
-    bind.push(bind[parentIndex].clone())
+  const bones=[...source.skeleton.bones]
+  const byName=new Map(bones.map(bone=>[bone.name.toLowerCase(),bone]))
+  const bone=name=>{
+    const result=byName.get(name)
+    if(!result)throw new Error(`Suit rig is missing ${name}`)
+    return result
   }
-  addBone('spine_01','hip')
-  addBone('spine_02','spine_01')
-  addBone('spine_03','spine_02')
-  addBone('neck','spine_03')
-  addBone('head','neck')
-  for(const side of ['_l','_r']){
-    addBone(`shoulder${side}`,'spine_03')
-    addBone(`upperarm${side}`,`shoulder${side}`)
-    addBone(`lowerarm${side}`,`upperarm${side}`)
-    addBone(`hand${side}`,`lowerarm${side}`)
-    addBone(`upperleg${side}`,'hip')
-    addBone(`lowerleg${side}`,`upperleg${side}`)
-    addBone(`foot${side}`,`lowerleg${side}`)
-    addBone(`ball${side}`,`foot${side}`)
-    for(const digit of ['thumb','index','middle','ring','pinky']){
-      addBone(`${digit}_01${side}`,`hand${side}`)
-      addBone(`${digit}_02${side}`,`${digit}_01${side}`)
-      addBone(`${digit}_03${side}`,`${digit}_02${side}`)
-    }
-  }
-  const table={bones,bind,index}
-  const uniforms={
-    sun:u(new T.Vector3(.26,.225,-.94).normalize()),paint:u(1),wind:u(.65),
-    night:u(0),lit:u(1),time:u(0),...shared,
-    art:u(print()),twill:u(denim()),costume:u(0),
-    look:u(new T.Vector4()),motion:u(new T.Vector4()),recognition:u(new T.Vector3()),
-    flow:u(new T.Vector3()),curlLag:u(new T.Vector3()),damp:u(new T.Vector2(-1e4,0))
-  }
+  const feetBones=[bone('foot_l'),bone('foot_r')]
+  const hands=[bone('hand_l'),bone('hand_r')]
+  const head=bone('head')
   const unlit=material=>{
     const map=material.map||null
     if(map)map.colorSpace=T.SRGBColorSpace
     const basic=new T.MeshBasicMaterial({
-      color:material.color?.clone()||new T.Color(0xffffff),
+      color:map?0xffffff:material.color?.clone()||0xd4af37,
       map,alphaMap:material.alphaMap||null,transparent:material.transparent,
-      opacity:material.opacity,alphaTest:material.alphaTest,side:material.side,
+      opacity:material.opacity,alphaTest:material.alphaTest,side:T.DoubleSide,
       vertexColors:material.vertexColors,depthWrite:material.depthWrite,
       depthTest:material.depthTest,toneMapped:true
     })
@@ -167,39 +104,60 @@ function riggedPlayer(asset,shared){
   })
   const feet=[new T.Vector3(),new T.Vector3()]
   const eyes=new T.Vector3()
-  const animate=movement({table,root,uniforms,feet,eyes})
-  for(const joint of actualRest){
-    joint.proxyQuaternion=joint.proxy.quaternion.clone()
-  }
-  const follow=hairSpring(table,root)
-  const hold=poseHold(bones)
-  const direct=director()
   const wrists=[new T.Vector3(),new T.Vector3()]
-  const player={root,feet,eyes,wrists,action:null,wallContacts:wallContacts(table),
-    cadence,pace:hold.pace,get outfit(){return worn},wear}
+  const contactBones=[...feetBones,...hands]
+  const contactPoints=contactBones.map(()=>new T.Vector3())
+  const up=new T.Vector3(0,1,0)
+  const localVelocity=new T.Vector3()
+  const pace=createFlow()
+  const player={root,feet,eyes,wrists,action:null,cadence,pace,
+    wallContacts,get outfit(){return worn},wear}
   let worn=dusk
+  let lastYaw=root.rotation.y
+  let yawReady=false
   function wear(set){
     if(typeof set==='string')set=outfit(set)
     worn=set||dusk
   }
   function update(t,dt,speed,reset,action){
     player.action=action
-    action=direct(action,dt,reset)
-    hold.restore()
-    animate(t,dt,speed,reset,action)
-    follow(dt,reset,uniforms.curlLag.value)
-    if(hold.apply(t,dt,reset,action,feet.stunt))root.updateMatrixWorld(true)
-    for(const joint of actualRest){
-      const delta=joint.proxyQuaternion.clone().invert().multiply(joint.proxy.quaternion)
-      joint.actual.quaternion.copy(joint.quaternion).multiply(delta).normalize()
+    if(reset)pace.reset()
+    pace.step(dt,action,true)
+    const velocity=action?.velocity
+    if(velocity)localVelocity.copy(velocity)
+    else localVelocity.set(0,0,0)
+    localVelocity.applyAxisAngle(up,-root.rotation.y)
+    const mode=action?.mode
+    let turn=0
+    if(!yawReady||reset){
+      lastYaw=root.rotation.y
+      yawReady=true
+    }else if(dt>0){
+      const difference=root.rotation.y-lastYaw
+      turn=Math.atan2(Math.sin(difference),Math.cos(difference))/dt
+      lastYaw=root.rotation.y
     }
+    const divePitch=action?.dive ? .46 : mode==='air'&&velocity?.y < -8 ? .2 : 0
+    const swingPitch=mode==='swing' ? .12*T.MathUtils.clamp((Math.abs(speed)-10)/35,0,1) : 0
+    const pitch=divePitch+swingPitch
+    const roll=mode==='swing'||mode==='air'?T.MathUtils.clamp(-turn*.035,-.38,.38):0
+    const yaw=mode==='swing'?T.MathUtils.clamp(Math.atan2(localVelocity.x,
+      Math.max(1,Math.abs(localVelocity.z)))*.12,-.14,.14):0
+    const blend=reset?1:1-Math.exp(-Math.max(0,dt)*9)
+    body.rotation.x+=(pitch-body.rotation.x)*blend
+    body.rotation.y+=(yaw-body.rotation.y)*blend
+    body.rotation.z+=(roll-body.rotation.z)*blend
     root.updateMatrixWorld(true)
-    for(let i=0;i<2;i++){
-      const hand=actualRest.find(joint=>joint.actual.name===`hand${i===0?'_l':'_r'}`)?.actual
-      if(!hand)throw new Error('Suit rig is missing hand')
-      hand.getWorldPosition(wrists[i])
-    }
+    for(let i=0;i<2;i++)feetBones[i].getWorldPosition(feet[i])
+    for(let i=0;i<2;i++)hands[i].getWorldPosition(wrists[i])
+    head.getWorldPosition(eyes)
+    feet.contact=0
+    feet.act=null
     feet.stroke=0
+  }
+  function wallContacts(){
+    for(let i=0;i<contactBones.length;i++)contactBones[i].getWorldPosition(contactPoints[i])
+    return contactPoints
   }
   player.update=update
   if(typeof __CAPTURE__!=='undefined'&&__CAPTURE__){
@@ -228,7 +186,7 @@ function accent(actor, hex) {
 // `look` is a person other than Rook: their face, skin, hair and painted
 // features (see people/). Without one, the player is Rook.
 export function makePlayer(asset, shared = {}, look = {}) {
-  if(asset.scene.userData.riggedSuit)return riggedPlayer(asset,shared)
+  if(asset.scene.userData.riggedSuit)return riggedPlayer(asset)
   const root = new T.Group()
   root.name = 'Rook'
   root.add(asset.scene)
