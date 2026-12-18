@@ -31,24 +31,36 @@ function styleGlb(scene) {
     return basic
   }
 
+  // Convert SkinnedMesh into a clean, un-warped static Mesh using its rest geometry
+  // so mismatched Sketchfab FBX/Blender bind matrices never stretch or invert limbs.
+  const cleanGroup = new T.Group()
+  scene.updateMatrixWorld(true)
   scene.traverse(object => {
     if (!object.isMesh) return
-    object.frustumCulled = false
-    object.visible = true
-    object.castShadow = true
-    object.receiveShadow = true
     const materials = Array.isArray(object.material) ? object.material : [object.material]
-    object.material = Array.isArray(object.material) ? materials.map(unlit) : unlit(object.material)
+    const nextMat = Array.isArray(object.material) ? materials.map(unlit) : unlit(object.material)
+    const staticMesh = new T.Mesh(object.geometry.clone(), nextMat)
+    staticMesh.applyMatrix4(object.matrixWorld)
+    staticMesh.frustumCulled = false
+    staticMesh.castShadow = true
+    staticMesh.receiveShadow = true
+    cleanGroup.add(staticMesh)
   })
 
   const holder = new T.Group()
-  holder.add(scene)
+  holder.add(cleanGroup)
   holder.updateMatrixWorld(true)
-  const bounds = new T.Box3().setFromObject(scene)
-  const height = bounds.max.y - bounds.min.y
-  const scale = (height > 0 && Number.isFinite(height)) ? (1.75 / height) : 1
+  const bounds = new T.Box3().setFromObject(cleanGroup)
+  const size = new T.Vector3()
+  bounds.getSize(size)
+  const maxDim = Math.max(size.x, size.y, size.z)
+  const scale = (maxDim > 0 && Number.isFinite(maxDim)) ? (1.75 / maxDim) : 1
   holder.scale.setScalar(scale)
-  holder.position.y = Number.isFinite(bounds.min.y) ? (-bounds.min.y * scale) : 0
+  holder.position.set(
+    -((bounds.min.x + bounds.max.x) * 0.5) * scale,
+    Number.isFinite(bounds.min.y) ? (-bounds.min.y * scale) : 0,
+    -((bounds.min.z + bounds.max.z) * 0.5) * scale
+  )
   holder.updateMatrixWorld(true)
   return holder
 }
