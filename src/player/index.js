@@ -19,38 +19,6 @@ import { createFlow } from './flow.js'
 
 const u = value => ({value})
 
-// Release the temporary cutting patterns and scan geometry before play.
-function assemble(asset, uniforms, look) {
-  const table = cuttingTable(asset)
-  uniforms.scan = u(table.source.material.map)
-  figure(table, look)
-  table.wear(COAT)
-  tailor(table)
-  table.wear(NONE)
-  const style = look.hair ?? hair
-  style(table)
-  shoes(table)
-  table.wear(NONE)
-  const actor = table.finish(layers(uniforms, look.portrait, look.accent))
-  if (look.accent) accent(actor, look.accent)
-  cavities(actor.geometry)
-  actor.castShadow = true
-  actor.customDepthMaterial = depth(uniforms)
-
-  // Track each outlet with the same two weights as the tailored cuff.
-  const exits = [1,-1].map(side => {
-    const {p,w} = spool(table,side)
-    const sockets = []
-    for(let i=0; i<w.length; i+=2){
-      const index = table.index[w[i]]
-      const point = p.clone().multiplyScalar(.001).applyMatrix4(actor.skeleton.boneInverses[index])
-      sockets.push({point,bone:table.bones[index],weight:w[i+1]})
-    }
-    return sockets
-  })
-  return { actor, bones:table.bones, bind:table.bind, exits }
-}
-
 function riggedPlayer(asset){
   const scene=asset.scene
   const root=new T.Group()
@@ -61,39 +29,25 @@ function riggedPlayer(asset){
   body.add(fitRoot)
   fitRoot.add(scene)
   root.updateMatrixWorld(true)
-  const source=scene.getObjectByProperty('isSkinnedMesh',true)
-  if(!source)throw new Error('Suit has no skinned mesh')
-  const bounds=new T.Box3().setFromObject(scene)
-  const height=bounds.max.y-bounds.min.y
-  if(!(height>0))throw new Error('Suit has invalid dimensions')
-  const scale=1.75/height
-  fitRoot.scale.setScalar(scale)
-  fitRoot.position.y=-bounds.min.y*scale
-  fitRoot.updateMatrixWorld(true)
-  const bones=[...source.skeleton.bones]
-  const byName=new Map(bones.map(bone=>[bone.name.toLowerCase(),bone]))
-  const bone=name=>{
-    const result=byName.get(name)
-    if(!result)throw new Error(`Suit rig is missing ${name}`)
-    return result
-  }
-  const feetBones=[bone('foot_l'),bone('foot_r')]
-  const hands=[bone('hand_l'),bone('hand_r')]
-  const head=bone('head')
+
   const unlit=material=>{
+    if(!material)return new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide})
     const map=material.map||null
     if(map)map.colorSpace=T.SRGBColorSpace
     const basic=new T.MeshBasicMaterial({
-      color:map?0xffffff:material.color?.clone()||0xd4af37,
-      map,alphaMap:material.alphaMap||null,transparent:material.transparent,
-      opacity:material.opacity,alphaTest:material.alphaTest,side:T.DoubleSide,
-      vertexColors:material.vertexColors,depthWrite:material.depthWrite,
-      depthTest:material.depthTest,toneMapped:true
+      color:map?0xffffff:(material.color?.clone()||0xd4af37),
+      map,alphaMap:material.alphaMap||null,transparent:Boolean(material.transparent),
+      opacity:material.opacity??1,alphaTest:material.alphaTest??0,side:T.DoubleSide,
+      vertexColors:Boolean(material.vertexColors),depthWrite:material.depthWrite??true,
+      depthTest:material.depthTest??true,toneMapped:true
     })
-    basic.name=material.name
+    basic.name=material.name||''
     return basic
   }
+
+  const bones=[]
   scene.traverse(object=>{
+    if(object.isBone)bones.push(object)
     if(!object.isMesh)return
     object.frustumCulled=false
     object.visible=true
@@ -102,6 +56,35 @@ function riggedPlayer(asset){
     const materials=Array.isArray(object.material)?object.material:[object.material]
     object.material=Array.isArray(object.material)?materials.map(unlit):unlit(object.material)
   })
+
+  const bounds=new T.Box3().setFromObject(scene)
+  const height=bounds.max.y-bounds.min.y
+  const scale=(height>0&&Number.isFinite(height))?(1.75/height):1
+  fitRoot.scale.setScalar(scale)
+  fitRoot.position.y=Number.isFinite(bounds.min.y)?(-bounds.min.y*scale):0
+  fitRoot.updateMatrixWorld(true)
+
+  const findBone=(...patterns)=>{
+    for(const p of patterns){
+      const match=bones.find(b=>p.test(b.name.toLowerCase()))
+      if(match)return match
+    }
+    const fallback=new T.Object3D()
+    fallback.position.set(0,1,0)
+    fitRoot.add(fallback)
+    return fallback
+  }
+
+  const feetBones=[
+    findBone(/foot.*l/,/l.*foot/,/ankle.*l/,/toe.*l/),
+    findBone(/foot.*r/,/r.*foot/,/ankle.*r/,/toe.*r/)
+  ]
+  const hands=[
+    findBone(/hand.*l/,/l.*hand/,/wrist.*l/),
+    findBone(/hand.*r/,/r.*hand/,/wrist.*r/)
+  ]
+  const head=findBone(/head/,/neck/)
+
   const feet=[new T.Vector3(),new T.Vector3()]
   const eyes=new T.Vector3()
   const wrists=[new T.Vector3(),new T.Vector3()]
@@ -110,9 +93,9 @@ function riggedPlayer(asset){
   const up=new T.Vector3(0,1,0)
   const localVelocity=new T.Vector3()
   const pace=createFlow()
+  let worn=dusk
   const player={root,feet,eyes,wrists,action:null,cadence,pace,
     wallContacts,get outfit(){return worn},wear}
-  let worn=dusk
   let lastYaw=root.rotation.y
   let yawReady=false
   function wear(set){
@@ -167,99 +150,6 @@ function riggedPlayer(asset){
   return player
 }
 
-// A person's own colour on the jacket's turquoise details (Rook keeps hers).
-// The parts are listed so a new outfit can paint them again after dyeing.
-const pool = [0x3c,0xde,0xd3]
-function accent(actor, hex) {
-  const pigment = actor.geometry.getAttribute('pigment').array
-  const own = [hex>>16,hex>>8&255,hex&255].map(v=>v/255), at = []
-  for (let i = 0; i < pigment.length; i += 4) {
-    if (pool.every((v,k) => Math.abs(pigment[i+k]*255-v) < .5)) {
-      at.push(i)
-      pigment.set(own,i)
-    }
-  }
-  actor.userData.accent = {at, own}
-}
-
-// Work in local space with the feet on the floor and forward along +Z.
-// `look` is a person other than Rook: their face, skin, hair and painted
-// features (see people/). Without one, the player is Rook.
 export function makePlayer(asset, shared = {}, look = {}) {
-  if(asset.scene.userData.riggedSuit)return riggedPlayer(asset)
-  const root = new T.Group()
-  root.name = 'Rook'
-  root.add(asset.scene)
-  // A person may stand a little taller or shorter: the drawn figure only.
-  if (look.height) asset.scene.scale.setScalar(look.height)
-  const uniforms = {
-    sun:u(new T.Vector3(.26,.225,-.94).normalize()), paint:u(1), wind:u(.65),
-    night:u(0), lit:u(1), time:u(0), ...shared,
-    art:u(print()), twill:u(denim()), costume:u(0),
-    look:u(new T.Vector4()), motion:u(new T.Vector4()), recognition:u(new T.Vector3()),
-    flow:u(new T.Vector3()), curlLag:u(new T.Vector3()), damp:u(new T.Vector2(-1e4,0))
-  }
-  const {actor,bones,bind,exits} = assemble(asset,uniforms,look)
-  // Its own shadow from fewer triangles, once play has begun (shade.js).
-  figureShadows.add(actor)
-  const feet = [new T.Vector3(), new T.Vector3()]
-  const eyes = new T.Vector3()
-  const table = {bones,bind}
-  const animate = movement({table,root,uniforms,feet,eyes})
-  const follow = hairSpring(table,root)
-  const hold = poseHold(bones)
-  const direct = director()
-  const wrists = [new T.Vector3(), new T.Vector3()]
-  const where = new T.Vector3()
-  const draft = new T.Vector3()
-  const up = new T.Vector3(0,1,0)
-  let spray
-  const player={root,update,wear,feet,eyes,wrists,action:null,wallContacts:wallContacts(table),cadence,pace:hold.pace,
-    get outfit(){return worn}}
-  // An outfit repaints the colours as cut, once, when it changes. The
-  // first change keeps a copy of them; until then the figure is untouched.
-  let worn = dusk, cut = null
-  function wear(set) {
-    if (typeof set === 'string') set = outfit(set)
-    set ||= dusk
-    if (set === worn) return
-    const pigment = actor.geometry.getAttribute('pigment')
-    cut ??= pigment.array.slice()
-    dress(pigment.array,cut,actor.userData.parts,set)
-    const own = actor.userData.accent
-    if (own) for (const i of own.at) pigment.array.set(own.own,i)
-    pigment.needsUpdate = true
-    if (set.trousers !== worn.trousers) redye(uniforms.twill.value,set)
-    uniforms.costume.value = +(set === acrobatSuit)
-    worn = set
-  }
-  // The offline capture build can measure the rig between replayed ticks.
-  if(typeof __CAPTURE__!=='undefined' && __CAPTURE__) {
-    player.bones=bones
-    globalThis.rook=player
-  }
-  function update(t,dt,speed,reset,action) {
-    player.action=action
-    // The solvers read the motor's state through one place: see phases.js.
-    action=direct(action,dt,reset)
-    hold.restore()
-    animate(t,dt,speed,reset,action)
-    follow(dt,reset,uniforms.curlLag.value)
-    if(hold.apply(t,dt,reset,action,feet.stunt)) root.updateMatrixWorld(true)
-    const velocity = action?.velocity || where.set(0,0,speed).applyAxisAngle(up,root.rotation.y)
-    draft.lerp(velocity,reset ? 1 : 1-Math.exp(-dt*13))
-    uniforms.flow.value.copy(draft).applyAxisAngle(up,-root.rotation.y)
-    for(let i=0; i<2; i++) {
-      wrists[i].setScalar(0)
-      for(const {point,bone,weight} of exits[i]){
-        wrists[i].addScaledVector(where.copy(point).applyMatrix4(bone.matrixWorld),weight)
-      }
-    }
-    feet.stroke=0
-    if(action?.mode==='swim' || spray?.active || (reset && spray)) {
-      spray ??= droplets(root,bones,feet,uniforms)
-      spray.update(t,dt,reset,action)
-    }
-  }
-  return player
+  return riggedPlayer(asset)
 }
