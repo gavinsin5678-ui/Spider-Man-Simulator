@@ -28,7 +28,7 @@ input,textarea,[contenteditable]:not([contenteditable="false"]){
 #scene{position:fixed;inset:0;display:block;width:100%;height:100%}
 #dawn{
   position:fixed;inset:0;z-index:6;
-  background-color:#18152f;
+  background-color:#7a0008;
   background-image:url('../art/hero-bg.png');
   background-size:cover;
   background-position:center center;
@@ -40,8 +40,8 @@ input,textarea,[contenteditable]:not([contenteditable="false"]){
 #dawn.ready{visibility:hidden;opacity:0;pointer-events:none}
 #dawn-controls{
   position:absolute;
-  bottom:6%;
-  left:7%;
+  bottom:2.5%;
+  left:4.5%;
   display:grid;
   justify-items:start;
   gap:9px;

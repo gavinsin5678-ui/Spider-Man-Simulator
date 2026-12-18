@@ -96,11 +96,10 @@ async function suit(path){
   }
   const missing=required.filter(name=>!joints.has(name))
   if(missing.length)throw Error('Suit rig is missing joints: '+missing.join(', '))
-  if(bound.some(node=>descriptor.meshes[node.mesh].primitives.some(primitive=>
-    primitive.attributes.JOINTS_0===undefined||primitive.attributes.WEIGHTS_0===undefined)))
+  if(bound.some(node=>node.skin===undefined||!descriptor.skins[node.skin]||
+    descriptor.meshes[node.mesh].primitives.some(primitive=>
+      primitive.attributes.JOINTS_0===undefined||primitive.attributes.WEIGHTS_0===undefined)))
     throw Error('Suit mesh has no joint weights: '+path)
-  descriptor.skins=[descriptor.skins[0]]
-  for(const node of bound)node.skin=0
   return {descriptor,bytes}
 }
 

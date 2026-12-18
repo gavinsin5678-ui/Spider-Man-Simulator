@@ -57,24 +57,52 @@ function riggedPlayer(asset,shared){
   root.add(scene)
   const source=scene.getObjectByProperty('isSkinnedMesh',true)
   if(!source)throw new Error('Suit has no skinned mesh')
+  const bounds=new T.Box3().setFromObject(scene)
+  const height=bounds.max.y-bounds.min.y
+  if(!(height>0))throw new Error('Suit has invalid dimensions')
+  const scale=1.75/height
+  scene.scale.setScalar(scale)
+  scene.position.y=(scene.position.y-bounds.min.y)*scale
+  scene.updateMatrixWorld(true)
+  const controllerRoot=new T.Group()
+  controllerRoot.position.copy(scene.position)
+  controllerRoot.quaternion.copy(scene.quaternion)
+  root.add(controllerRoot)
+  root.updateMatrixWorld(true)
   const skeleton=source.skeleton
-  const bones=[...skeleton.bones]
-  const bind=skeleton.boneInverses.map(matrix=>matrix.clone().invert())
-  const boneSet=new Set(bones)
-  const world=new Map()
-  scene.updateMatrixWorld(true)
-  for(const bone of bones)world.set(bone,bone.matrixWorld.clone())
-  for(const bone of bones){
-    if(bone.name==='root')continue
-    let parent=bone.parent
-    while(parent&&!boneSet.has(parent))parent=parent.parent
-    if(!parent)throw new Error('Suit joint is outside its skeleton: '+bone.name)
-    if(parent===bone.parent)continue
-    const matrix=world.get(parent).clone().invert().multiply(world.get(bone))
-    parent.add(bone)
-    matrix.decompose(bone.position,bone.quaternion,bone.scale)
-  }
-  scene.updateMatrixWorld(true)
+  const actualBones=[...skeleton.bones]
+  const actualSet=new Set(actualBones)
+  const sceneInverse=scene.matrixWorld.clone().invert()
+  const restWorld=new Map(actualBones.map(bone=>[
+    bone,sceneInverse.clone().multiply(bone.matrixWorld)
+  ]))
+  const proxyByActual=new Map(actualBones.map(bone=>{
+    const proxy=new T.Bone()
+    proxy.name=bone.name
+    return [bone,proxy]
+  }))
+  const bones=[...proxyByActual.values()]
+  const bind=[]
+  const actualRest=actualBones.map((actual,i)=>{
+    let ancestor=actual.parent
+    while(ancestor&&!actualSet.has(ancestor))ancestor=ancestor.parent
+    const proxy=proxyByActual.get(actual)
+    if(ancestor)proxyByActual.get(ancestor).add(proxy)
+    else controllerRoot.add(proxy)
+    const world=restWorld.get(actual)
+    const local=ancestor
+      ? restWorld.get(ancestor).clone().invert().multiply(world)
+      : world.clone()
+    local.decompose(proxy.position,proxy.quaternion,proxy.scale)
+    proxy.position.multiplyScalar(scale)
+    proxy.scale.set(1,1,1)
+    const p=new T.Vector3(),q=new T.Quaternion()
+    world.decompose(p,q,new T.Vector3())
+    p.multiplyScalar(scale)
+    bind.push(new T.Matrix4().compose(p,q,new T.Vector3(1,1,1)))
+    return {actual,proxy,position:actual.position.clone(),quaternion:actual.quaternion.clone(),
+      proxyPosition:null,proxyQuaternion:null}
+  })
   const index=Object.fromEntries(bones.map((bone,i)=>[bone.name,i]))
   const addBone=(name,parentName)=>{
     if(index[name]!==undefined)return
@@ -108,13 +136,6 @@ function riggedPlayer(asset,shared){
     }
   }
   const table={bones,bind,index}
-  const bounds=new T.Box3().setFromObject(scene)
-  const height=bounds.max.y-bounds.min.y
-  if(!(height>0))throw new Error('Suit has invalid dimensions')
-  const scale=1.82/height
-  scene.scale.setScalar(scale)
-  scene.position.y=(scene.position.y-bounds.min.y)*scale
-  scene.updateMatrixWorld(true)
   const uniforms={
     sun:u(new T.Vector3(.26,.225,-.94).normalize()),paint:u(1),wind:u(.65),
     night:u(0),lit:u(1),time:u(0),...shared,
@@ -122,27 +143,25 @@ function riggedPlayer(asset,shared){
     look:u(new T.Vector4()),motion:u(new T.Vector4()),recognition:u(new T.Vector3()),
     flow:u(new T.Vector3()),curlLag:u(new T.Vector3()),damp:u(new T.Vector2(-1e4,0))
   }
-  const toon=material=>{
-    const styled=new T.MeshToonMaterial({
-      color:material.color, map:material.map, normalMap:material.normalMap,
-      emissive:material.emissive, emissiveMap:material.emissiveMap,
-      alphaMap:material.alphaMap, aoMap:material.aoMap, lightMap:material.lightMap,
-      transparent:material.transparent, opacity:material.opacity,
-      alphaTest:material.alphaTest, side:material.side, vertexColors:material.vertexColors,
-      depthWrite:material.depthWrite, depthTest:material.depthTest
-    })
-    styled.name=material.name
-    return styled
-  }
   scene.traverse(object=>{
     if(!object.isMesh)return
-    object.material=Array.isArray(object.material)?object.material.map(toon):toon(object.material)
+    object.frustumCulled=false
+    object.visible=true
     object.castShadow=true
     object.receiveShadow=true
+    const materials=Array.isArray(object.material)?object.material:[object.material]
+    for(const material of materials){
+      material.toneMapped=true
+      if(material.map)material.map.colorSpace=T.SRGBColorSpace
+    }
   })
   const feet=[new T.Vector3(),new T.Vector3()]
   const eyes=new T.Vector3()
   const animate=movement({table,root,uniforms,feet,eyes})
+  for(const joint of actualRest){
+    joint.proxyPosition=joint.proxy.position.clone()
+    joint.proxyQuaternion=joint.proxy.quaternion.clone()
+  }
   const follow=hairSpring(table,root)
   const hold=poseHold(bones)
   const direct=director()
@@ -161,8 +180,18 @@ function riggedPlayer(asset,shared){
     animate(t,dt,speed,reset,action)
     follow(dt,reset,uniforms.curlLag.value)
     if(hold.apply(t,dt,reset,action,feet.stunt))root.updateMatrixWorld(true)
+    for(const joint of actualRest){
+      const delta=joint.proxyQuaternion.clone().invert().multiply(joint.proxy.quaternion)
+      joint.actual.quaternion.copy(joint.quaternion).multiply(delta).normalize()
+      if(joint.actual.name==='hip'||joint.actual.name==='ball_l'||joint.actual.name==='ball_r'){
+        joint.actual.position.copy(joint.position)
+          .addScaledVector(joint.proxy.position.clone().sub(joint.proxyPosition),1/scale)
+      }
+    }
+    root.updateMatrixWorld(true)
     for(let i=0;i<2;i++){
-      const hand=bones[index[`hand${i===0?'_l':'_r'}`]]
+      const hand=actualRest.find(joint=>joint.actual.name===`hand${i===0?'_l':'_r'}`)?.actual
+      if(!hand)throw new Error('Suit rig is missing hand')
       hand.getWorldPosition(wrists[i])
     }
     feet.stroke=0
